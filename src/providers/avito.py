@@ -21,7 +21,7 @@ def fetch(model_slug: str, sort: str) -> list[dict]:
     if not APIFY_TOKEN:
         raise RuntimeError("APIFY_TOKEN не задан — установите env или USE_APIFY=False")
     client = ApifyClient(APIFY_TOKEN)
-        run_input = {
+    run_input = {
         "keyword": model_slug,
         "location": REGION_AVITO,
         "maxResults": 15,
