@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#0b0e11" />
+    <title>CAR/PRICE PERM — динамика цен</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark">◈</span>
+        <span class="brand-name"
+          >CAR<span class="brand-slash">/</span>PRICE</span
+        >
+        <span class="brand-tag">PERM</span>
+      </div>
+      <div class="ticker-strip" aria-hidden="true">
+        <div class="ticker-track" id="ticker-track"></div>
+      </div>
+      <div class="top-meta">
+        <span class="live"><span class="dot"></span>LIVE</span>
+        <span id="updated">—</span>
+      </div>
+    </header>
+
+    <main class="layout">
+      <aside class="sidebar">
+        <div class="panel-head">
+          <span>Модели</span>
+          <span class="count" id="count">0</span>
+        </div>
+        <div class="models-head">
+          <span>Актив</span><span>Мин</span><span>Макс</span><span>Δ%</span>
+        </div>
+        <div class="models-list" id="model-list">
+          <div class="loading">Загрузка…</div>
+        </div>
+      </aside>
+
+      <section class="content">
+        <div class="asset-head">
+          <div class="asset-title">
+            <h2 id="asset-name">—</h2>
+            <span class="asset-sub" id="asset-sub">—</span>
+          </div>
+          <div class="period-tabs" id="period-tabs">
+  <button data-p="90">3M</button>
+  <button data-p="180" class="active">6M</button>
+  <button data-p="365">1Y</button>
+  <button data-p="0">ALL</button>
+</div>
+        </div>
+
+        <div class="metrics">
+          <div class="metric">
+            <div class="metric-label">MIN_AVG</div>
+            <div class="metric-value" id="m-min">—</div>
+            <div class="metric-delta" id="m-min-d">—</div>
+          </div>
+          <div class="metric">
+            <div class="metric-label">MAX_AVG</div>
+            <div class="metric-value" id="m-max">—</div>
+            <div class="metric-delta" id="m-max-d">—</div>
+          </div>
+          <div class="metric">
+            <div class="metric-label">SPREAD</div>
+            <div class="metric-value" id="m-spread">—</div>
+            <div class="metric-delta muted" id="m-spread-p">—</div>
+          </div>
+          <div class="metric">
+            <div class="metric-label">Δ ЗА ПЕРИОД</div>
+            <div class="metric-value" id="m-period">—</div>
+            <div class="metric-delta muted" id="m-period-rng">—</div>
+          </div>
+        </div>
+
+        <div class="chart-panel">
+          <div class="chart-toolbar">
+            <span class="legend"><i class="sw min"></i>min_avg</span>
+            <span class="legend"><i class="sw max"></i>max_avg</span>
+            <span class="chart-hint" id="chart-hint">—</span>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="chart"></canvas>
+          </div>
+        </div>
+
+              <p class="footnote">
+        min_avg — среднее двух самых дешёвых объявлений, max_avg — двух самых дорогих.
+        Битые и «не на ходу» отфильтрованы. Данные обновляются раз в месяц. Регион: Пермский край.
+      </p>
+      </section>
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>
