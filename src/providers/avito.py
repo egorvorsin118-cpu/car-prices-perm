@@ -21,14 +21,13 @@ def fetch(model_slug: str, sort: str) -> list[dict]:
     if not APIFY_TOKEN:
         raise RuntimeError("APIFY_TOKEN не задан — установите env или USE_APIFY=False")
     client = ApifyClient(APIFY_TOKEN)
-    run_input = {
-    "searchQueries": [model_slug],  # <-- Исправлено: теперь это список
-    "location": REGION_AVITO,
-    "category": "avtomobili",       # <-- Добавлено: ищем только в категории "Автомобили"
-    "maxResults": 15,
-    "sort": f"price_{'asc' if sort == 'min' else 'desc'}",
-    "condition": "undamaged",
-}
+        run_input = {
+        "searchQueries": [model_slug],
+        "location": REGION_AVITO,
+        "maxResults": 15,
+        "sort": f"price_{'asc' if sort == 'min' else 'desc'}",
+        "condition": "undamaged",
+    }
     if PROXY_URL:
         run_input["proxyConfiguration"] = {"useApifyProxy": False, "proxyUrls": [PROXY_URL]}
     run = client.actor(AVITO_ACTOR).call(run_input=run_input, timeout_secs=REQUEST_TIMEOUT_SEC * 3)
