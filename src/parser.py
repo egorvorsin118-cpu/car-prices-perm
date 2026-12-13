@@ -52,7 +52,7 @@ def _collect(name: str, slug: str):
                 log.error("FAIL model=%s source=%s side=%s error=%s", name, src, side, exc)
                 result[(src, side)] = []
                 continue
-            filtered = filter_listings(batch)
+            filtered = filter_listings(batch, name)
             filtered.sort(key=lambda x: x["price"])
             picked = filtered[:2] if side == "min" else list(reversed(filtered[-2:]))
             result[(src, side)] = picked
