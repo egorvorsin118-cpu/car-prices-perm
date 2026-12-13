@@ -1,5 +1,4 @@
 """Пост-фильтрация: битые, цена, дубликаты."""
-from __future__ import annotations
 import re
 from typing import Any
 from config import MIN_PRICE, MAX_PRICE
@@ -12,19 +11,25 @@ DAMAGED_RE = re.compile(
 )
 
 def is_damaged(title: str | None, description: str | None) -> bool:
-    """True, если в тексте есть маркер битого авто."""
     return bool(DAMAGED_RE.search(f"{title or ''} {description or ''}"))
 
 def is_price_valid(price: Any) -> bool:
-    """Цена в диапазоне (MIN_PRICE, MAX_PRICE)."""
     try:
         p = int(price)
     except (TypeError, ValueError):
         return False
     return MIN_PRICE < p < MAX_PRICE
 
+def is_relevant(title: str, model_name: str) -> bool:
+    """Проверяет, что в заголовке есть название модели (напр. 'Camry')."""
+    if not title:
+        return False
+    # Берем последнее слово из названия модели (например, из "Toyota Camry" берем "Camry")
+    words = model_name.replace("(", "").replace(")", "").split()
+    keyword = words[-1].lower()
+    return keyword in title.lower()
+
 def deduplicate(listings: list[dict]) -> list[dict]:
-    """Убирает дубли по (source, listing_id)."""
     seen, out = set(), []
     for it in listings:
         key = (str(it.get("source", "")), str(it.get("listing_id", "")))
@@ -32,10 +37,11 @@ def deduplicate(listings: list[dict]) -> list[dict]:
         seen.add(key); out.append(it)
     return out
 
-def filter_listings(listings: list[dict]) -> list[dict]:
-    """Полный конвейер: битые → цена → дедуп."""
+def filter_listings(listings: list[dict], model_name: str) -> list[dict]:
+    """Полный конвейер: битые → цена → релевантность → дедуп."""
     return deduplicate([
         it for it in listings
         if not is_damaged(it.get("title"), it.get("description"))
         and is_price_valid(it.get("price"))
+        and is_relevant(it.get("title", ""), model_name)
     ])
