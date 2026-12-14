@@ -4,7 +4,7 @@ from datetime import date, datetime
 import config
 from filters import filter_listings
 from notify import send_low_data_alert, send_summary
-from providers import autoru, brightdata
+from providers import autoru
 
 log = logging.getLogger("parser")
 
@@ -44,31 +44,17 @@ def _with_retry(fn, *args, **kwargs):
 def _collect(name: str, slug: str):
     result = {}
     for side in ("min", "max"):
-        batch = []
-        
-        # --- ПОПЫТКА 1: APIFY ---
         try:
             batch = _with_retry(autoru.fetch, slug, side)
             log.info("APIFY OK model=%s side=%s found=%d", name, side, len(batch))
         except Exception as exc:
-            log.warning("APIFY FAIL model=%s side=%s error=%s", name, side, exc)
+            log.error("APIFY FAIL model=%s side=%s error=%s", name, side, exc)
             batch = []
 
-        # --- ПОПЫТКА 2: BRIGHT DATA (если Apify пуст или упал) ---
-        if not batch:
-            try:
-                log.info("Переключаюсь на Bright Data для model=%s side=%s", name, side)
-                batch = _with_retry(brightdata.fetch, slug, side)
-                log.info("BRIGHTDATA OK model=%s side=%s found=%d", name, side, len(batch))
-            except Exception as exc:
-                log.error("BRIGHTDATA FAIL model=%s side=%s error=%s", name, side, exc)
-                batch = []
-
-        # Фильтруем и отбираем
         filtered = filter_listings(batch, name)
         filtered.sort(key=lambda x: x["price"])
         picked = filtered[:2] if side == "min" else list(reversed(filtered[-2:]))
-        result[("combined", side)] = picked
+        result[("autoru", side)] = picked
         
     return result
 
@@ -103,7 +89,7 @@ def main() -> int:
     config.DATA_DIR.mkdir(parents=True, exist_ok=True)
     all_models = json.loads(config.MODELS_JSON.read_text(encoding="utf-8"))
     
-    # --- ЛОГИКА РОТАЦИИ ---
+    # --- ЛОГИКА РОТАЦИИ ПО МЕСЯЦАМ ---
     month = datetime.now().month
     batch_size = 10
     total_models = len(all_models)
