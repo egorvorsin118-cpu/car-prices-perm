@@ -1,4 +1,5 @@
 """Провайдер Авито через Apify."""
+import urllib.parse
 from apify_client import ApifyClient
 from config import APIFY_TOKEN, PROXY_URL, AVITO_ACTOR
 
@@ -20,17 +21,20 @@ def fetch(model_slug: str, sort: str) -> list[dict]:
         raise RuntimeError("APIFY_TOKEN не задан")
     client = ApifyClient(APIFY_TOKEN)
     
-    # Формируем прямую ссылку на поиск (Пермский край, по модели)
-    search_url = f"https://www.avito.ru/permskiy_kray/avtomobili?q={model_slug}"
+    # Кодируем название (Toyota Camry -> Toyota%20Camry)
+    query = urllib.parse.quote(model_slug)
+    # s=1 это дешевые, s=2 это дорогие
+    order = "1" if sort == "min" else "2"
+    url = f"https://www.avito.ru/permskiy_kray/avtomobili?q={query}&s={order}"
     
     run_input = {
-        "startUrls": [{"url": search_url}],
+        "startUrls": [{"url": url}],
         "maxResults": 15,
-        "sort": f"price_{'asc' if sort == 'min' else 'desc'}",
     }
     if PROXY_URL:
         run_input["proxyConfiguration"] = {"useApifyProxy": False, "proxyUrls": [PROXY_URL]}
         
     run = client.actor(AVITO_ACTOR).call(run_input=run_input)
-    # ИСПРАВЛЕНО: используем точку вместо квадратных скобок
+    
+    # ИСПРАВЛЕНО: используем точку вместо скобок
     return [_normalize(i) for i in client.dataset(run.default_dataset_id).iterate_items()]
