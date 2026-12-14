@@ -1,6 +1,6 @@
 [
-  {"name": "Lada (ВАЗ) Granta", "slug": "lada-granta"},
-  {"name": "Lada (ВАЗ) Vesta", "slug": "lada-vesta"},
+  {"name": "Lada Granta", "slug": "lada-granta"},
+  {"name": "Lada Vesta", "slug": "lada-vesta"},
   {"name": "Kia Rio", "slug": "kia-rio"},
   {"name": "Hyundai Solaris", "slug": "hyundai-solaris"},
   {"name": "Toyota Camry", "slug": "toyota-camry"},
