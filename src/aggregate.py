@@ -18,18 +18,24 @@ def main() -> None:
         bucket.setdefault(r["model"], {}).setdefault(r["date"], {"min": [], "max": []})
         bucket[r["model"]][r["date"]][r["side"]].append(r["price"])
 
-    models_out = []
-    for model in sorted(bucket):
-        history = []
-        for d in sorted(bucket[model]):
-            mins, maxs = bucket[model][d]["min"], bucket[model][d]["max"]
-            if not mins or not maxs:
-                continue
-            history.append({
-                "date": d,
-                "min_avg": int(sum(mins) / len(mins)),
-                "max_avg": int(sum(maxs) / len(maxs)),
-            })
+     import json
+ all_models = json.loads(config.MODELS_JSON.read_text(encoding="utf-8"))
+ models_out = []
+ 
+ for entry in all_models:
+     model = entry["name"]
+     history = []
+     if model in bucket:
+         for d in sorted(bucket[model].keys()):
+             mins, maxs = bucket[model][d]["min"], bucket[model][d]["max"]
+             if not mins or not maxs:
+                 continue
+             history.append({
+                 "date": d,
+                 "min_avg": int(sum(mins) / len(mins)),
+                 "max_avg": int(sum(maxs) / len(maxs)),
+             })
+     models_out.append({"name": model, "history": history})
         models_out.append({"name": model, "history": history})
 
     payload = {
