@@ -4,11 +4,8 @@ from datetime import date, datetime
 import config
 from filters import filter_listings
 from notify import send_low_data_alert, send_summary
-# ИМПОРТИРУЕМ ТОЛЬКО AUTORU
-from providers import autoru
+from providers import autoru, brightdata
 
-# ОСТАВЛЯЕМ ТОЛЬКО AUTORU
-PROVIDERS = [("autoru", autoru)]
 log = logging.getLogger("parser")
 
 def _setup_logging() -> None:
@@ -46,19 +43,33 @@ def _with_retry(fn, *args, **kwargs):
 
 def _collect(name: str, slug: str):
     result = {}
-    for src, prov in PROVIDERS:
-        for side in ("min", "max"):
+    for side in ("min", "max"):
+        batch = []
+        
+        # --- ПОПЫТКА 1: APIFY ---
+        try:
+            batch = _with_retry(autoru.fetch, slug, side)
+            log.info("APIFY OK model=%s side=%s found=%d", name, side, len(batch))
+        except Exception as exc:
+            log.warning("APIFY FAIL model=%s side=%s error=%s", name, side, exc)
+            batch = []
+
+        # --- ПОПЫТКА 2: BRIGHT DATA (если Apify пуст или упал) ---
+        if not batch:
             try:
-                batch = _with_retry(prov.fetch, slug, side)
+                log.info("Переключаюсь на Bright Data для model=%s side=%s", name, side)
+                batch = _with_retry(brightdata.fetch, slug, side)
+                log.info("BRIGHTDATA OK model=%s side=%s found=%d", name, side, len(batch))
             except Exception as exc:
-                log.error("FAIL model=%s source=%s side=%s error=%s", name, src, side, exc)
-                result[(src, side)] = []
-                continue
-            filtered = filter_listings(batch, name)
-            filtered.sort(key=lambda x: x["price"])
-            picked = filtered[:2] if side == "min" else list(reversed(filtered[-2:]))
-            result[(src, side)] = picked
-            log.info("OK model=%s source=%s side=%s kept=%d", name, src, side, len(picked))
+                log.error("BRIGHTDATA FAIL model=%s side=%s error=%s", name, side, exc)
+                batch = []
+
+        # Фильтруем и отбираем
+        filtered = filter_listings(batch, name)
+        filtered.sort(key=lambda x: x["price"])
+        picked = filtered[:2] if side == "min" else list(reversed(filtered[-2:]))
+        result[("combined", side)] = picked
+        
     return result
 
 def _write(conn, today, name, data) -> bool:
@@ -92,7 +103,7 @@ def main() -> int:
     config.DATA_DIR.mkdir(parents=True, exist_ok=True)
     all_models = json.loads(config.MODELS_JSON.read_text(encoding="utf-8"))
     
-    # --- ЛОГИКА РОТАЦИИ ПО МЕСЯЦАМ ---
+    # --- ЛОГИКА РОТАЦИИ ---
     month = datetime.now().month
     batch_size = 10
     total_models = len(all_models)
@@ -104,8 +115,7 @@ def main() -> int:
         idx = (start_idx + i) % total_models
         models_to_parse.append(all_models[idx])
         
-    log.info("ROTATION: Месяц %d. Парсим %d моделей из %d (начиная с индекса %d)", 
-             month, len(models_to_parse), total_models, start_idx)
+    log.info("ROTATION: Месяц %d. Парсим %d моделей из %d", month, len(models_to_parse), total_models)
 
     conn = sqlite3.connect(config.DB_PATH)
     _init_db(conn)
