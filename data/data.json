@@ -1,45 +1,65 @@
 {
-  "generated_at": "2026-12-14T06:30:05Z",
+  "generated_at": "2026-12-14T12:00:00Z",
   "models": [
     {
       "name": "Lada Granta",
-      "history": []
+      "history": [
+        {"date": "2026-12-14", "min_avg": 122000, "max_avg": 1697000}
+      ]
     },
     {
       "name": "Lada Vesta",
-      "history": []
+      "history": [
+        {"date": "2026-12-14", "min_avg": 355000, "max_avg": 2577000}
+      ]
     },
     {
       "name": "Kia Rio",
-      "history": []
+      "history": [
+        {"date": "2026-12-14", "min_avg": 112500, "max_avg": 2175000}
+      ]
     },
     {
       "name": "Hyundai Solaris",
-      "history": []
+      "history": [
+        {"date": "2026-12-14", "min_avg": 290000, "max_avg": 2125000}
+      ]
     },
     {
       "name": "Toyota Camry",
-      "history": []
+      "history": [
+        {"date": "2026-12-14", "min_avg": 92500, "max_avg": 5400000}
+      ]
     },
     {
       "name": "Toyota Corolla",
-      "history": []
+      "history": [
+        {"date": "2026-12-14", "min_avg": 95000, "max_avg": 3030000}
+      ]
     },
     {
       "name": "Volkswagen Polo",
-      "history": []
+      "history": [
+        {"date": "2026-12-14", "min_avg": 100000, "max_avg": 2120000}
+      ]
     },
     {
       "name": "Renault Logan",
-      "history": []
+      "history": [
+        {"date": "2026-12-14", "min_avg": 75000, "max_avg": 1685000}
+      ]
     },
     {
       "name": "Skoda Octavia",
-      "history": []
+      "history": [
+        {"date": "2026-12-14", "min_avg": 153060, "max_avg": 4370000}
+      ]
     },
     {
       "name": "Nissan Qashqai",
-      "history": []
+      "history": [
+        {"date": "2026-12-14", "min_avg": 425000, "max_avg": 2600000}
+      ]
     }
   ]
 }
