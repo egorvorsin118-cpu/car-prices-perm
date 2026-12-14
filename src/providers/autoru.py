@@ -29,5 +29,5 @@ def fetch(model_slug: str, sort: str) -> list[dict]:
     }
     if PROXY_URL:
         run_input["proxyConfiguration"] = {"useApifyProxy": False, "proxyUrls": [PROXY_URL]}
-    run = client.actor(AUTORU_ACTOR).call(run_input=run_input, timeout_secs=REQUEST_TIMEOUT_SEC * 3)
+    run = client.actor(AUTORU_ACTOR).call(run_input=run_input)
     return [_normalize(i) for i in client.dataset(run["defaultDatasetId"]).iterate_items()]
