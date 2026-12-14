@@ -44,7 +44,12 @@
     },
     {
       "name": "Toyota Corolla",
-      "years": {}
+      "years": {
+        "1992": [{"date": "2026-12-14", "min_avg": 90000, "max_avg": 90000}],
+        "1997": [{"date": "2026-12-14", "min_avg": 100000, "max_avg": 100000}],
+        "2024": [{"date": "2026-12-14", "min_avg": 2860000, "max_avg": 2860000}],
+        "2025": [{"date": "2026-12-14", "min_avg": 3200000, "max_avg": 3200000}]
+      }
     },
     {
       "name": "Volkswagen Polo",
