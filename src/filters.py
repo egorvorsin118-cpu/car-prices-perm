@@ -43,5 +43,5 @@ def filter_listings(listings: list[dict], model_name: str) -> list[dict]:
         it for it in listings
         if not is_damaged(it.get("title"), it.get("description"))
         and is_price_valid(it.get("price"))
-        and is_relevant(it.get("title", ""), model_name)
+        # and is_relevant(it.get("title", ""), model_name)
     ])
