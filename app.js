@@ -1,6 +1,6 @@
 "use strict";
 
-const state = { data:null, models:[], current:null, period:180, chart:null };
+const state = { data:null, models:[], current:null, selectedYear:null, period:180, chart:null };
 const $ = (id) => document.getElementById(id);
 
 const nf = new Intl.NumberFormat("ru-RU");
@@ -42,6 +42,19 @@ function sparkline(history, color){
   return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><polyline points="${pts}" fill="none" stroke="${color}" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
 }
 
+// Ищет самый свежий год и данные для сайдбара
+function getLatestModelData(model) {
+  if (!model.years) return null;
+  const years = Object.keys(model.years).sort((a, b) => b - a);
+  for (const y of years) {
+    const hist = model.years[y];
+    if (hist && hist.length > 0) {
+      return { year: y, data: hist[hist.length - 1], history: hist };
+    }
+  }
+  return null;
+}
+
 async function load(){
   try {
     const resp = await fetch("data/data.json",{cache:"no-store"});
@@ -53,14 +66,17 @@ async function load(){
     return;
   }
   state.models = state.data.models || [];
-  state.current = state.models[0]?.name || null;
+  
   const dt = new Date(state.data.generated_at);
   $("updated").textContent = dt.toLocaleString("ru-RU",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
   $("count").textContent = state.models.length;
 
   renderTicker();
   renderModelList();
-  renderAsset();
+  
+  if (state.models.length > 0) {
+    selectModel(state.models[0].name);
+  }
 
   document.querySelectorAll("#period-tabs button").forEach(btn=>{
     btn.addEventListener("click",()=>{
@@ -74,13 +90,14 @@ async function load(){
 
 function renderTicker(){
   const track = $("ticker-track");
-  const items = state.models.slice(0,15).map(m=>{
-    const h = m.history, last = h[h.length-1];
-    const d = dayDelta(h) ?? 0;
+  const items = state.models.map(m => {
+    const latest = getLatestModelData(m);
+    if (!latest) return "";
+    const d = dayDelta(latest.history) ?? 0;
     const cls = deltaClass(d);
     const color = cls==="up"?"var(--up)":cls==="down"?"var(--down)":"var(--text-dim)";
     const arrow = d>0?"▲":d<0?"▼":"•";
-    return `<span class="tick"><b>${m.name}</b><span>${fmtCompact(last?.max_avg)}</span><span style="color:${color}">${arrow} ${fmtPct(Math.abs(d))}</span></span>`;
+    return `<span class="tick"><b>${m.name}</b><span>${fmtCompact(latest.data.max_avg)}</span><span style="color:${color}">${arrow} ${fmtPct(Math.abs(d))}</span></span>`;
   });
   track.innerHTML = items.join("") + items.join("");
 }
@@ -89,8 +106,8 @@ function renderModelList(){
   const list = $("model-list");
   list.innerHTML = "";
   state.models.forEach(m=>{
-    const h = m.history, last = h[h.length-1];
-    const d = dayDelta(h);
+    const latest = getLatestModelData(m);
+    const d = latest ? dayDelta(latest.history) : null;
     const cls = deltaClass(d);
     const sparkColor = cls==="up"?"#0ecb81":cls==="down"?"#f6465d":"#787b86";
     const row = document.createElement("div");
@@ -98,10 +115,10 @@ function renderModelList(){
     row.dataset.name = m.name;
     row.innerHTML = `
       <div class="name" title="${m.name}">${m.name}</div>
-      <div class="num">${fmtCompact(last?.min_avg)}</div>
-      <div class="num max">${fmtCompact(last?.max_avg)}</div>
-      <div class="delta ${cls}">${fmtPct(d)}</div>
-      <div class="spark">${sparkline(h.slice(-30), sparkColor)}</div>
+      <div class="num">${latest ? fmtCompact(latest.data.min_avg) : "—"}</div>
+      <div class="num max">${latest ? fmtCompact(latest.data.max_avg) : "—"}</div>
+      <div class="delta ${cls}">${latest ? fmtPct(d) : "—"}</div>
+      <div class="spark">${latest ? sparkline(latest.history.slice(-30), sparkColor) : ""}</div>
     `;
     row.addEventListener("click",()=>selectModel(m.name));
     list.appendChild(row);
@@ -113,22 +130,55 @@ function selectModel(name){
   document.querySelectorAll(".model-row").forEach(r=>{
     r.classList.toggle("active", r.dataset.name===name);
   });
+  
+  const model = state.models.find(m => m.name === name);
+  const yearSelect = $("year-select");
+  yearSelect.innerHTML = "";
+  
+  if (model && model.years) {
+    const years = Object.keys(model.years).sort((a, b) => b - a);
+    if (years.length > 0) {
+      years.forEach(y => {
+        const opt = document.createElement("option");
+        opt.value = y;
+        opt.textContent = y + " год";
+        yearSelect.appendChild(opt);
+      });
+      state.selectedYear = years[0]; // По умолчанию самый свежий
+    } else {
+      state.selectedYear = null;
+    }
+  } else {
+    state.selectedYear = null;
+  }
+  
+  yearSelect.onchange = () => {
+    state.selectedYear = yearSelect.value;
+    renderAsset();
+  };
+  
   renderAsset();
 }
 
 function renderAsset(){
   const model = state.models.find(m=>m.name===state.current);
   if(!model) return;
-  const history = sliceByPeriod(model.history, state.period);
-  const last = history[history.length-1];
+
+  let history = [];
+  if (model.years && state.selectedYear && model.years[state.selectedYear]) {
+    history = model.years[state.selectedYear];
+  }
+  
+  const filteredHistory = sliceByPeriod(history, state.period);
+  const last = filteredHistory[filteredHistory.length-1];
 
   $("asset-name").textContent = model.name;
-  $("asset-sub").textContent = `MARKET · Данные на ${last?.date || "—"} · Пермский край`;
+  $("asset-sub").textContent = `MARKET · ${last?.date || "—"} · Пермский край`;
 
   if(last){
     $("m-min").textContent = fmtFull(last.min_avg);
     $("m-max").textContent = fmtFull(last.max_avg);
-    const d = dayDelta(history);
+    const d = dayDelta(filteredHistory);
     const dcls = deltaClass(d);
     $("m-min-d").textContent = d!=null ? fmtPct(d)+" к пред. точке" : "—";
     $("m-min-d").className = "metric-delta "+dcls;
@@ -137,30 +187,30 @@ function renderAsset(){
     const spread = last.max_avg - last.min_avg;
     $("m-spread").textContent = fmtFull(spread);
     $("m-spread-p").textContent = last.min_avg ? ((spread/last.min_avg)*100).toFixed(1)+"% от MIN" : "—";
-    const pd = periodDelta(history);
+    const pd = periodDelta(filteredHistory);
     $("m-period").textContent = fmtPct(pd);
     $("m-period").style.color = pd>0?"var(--up)":pd<0?"var(--down)":"var(--text)";
-    const mins = history.map(h=>h.min_avg);
-    const maxs = history.map(h=>h.max_avg);
+    const mins = filteredHistory.map(h=>h.min_avg);
+    const maxs = filteredHistory.map(h=>h.max_avg);
     $("m-period-rng").textContent = `${fmtCompact(Math.min(...mins))} – ${fmtCompact(Math.max(...maxs))}`;
-    $("chart-hint").textContent = `${history.length} точек · ${history[0].date} → ${history[history.length-1].date}`;
+    $("chart-hint").textContent = `${filteredHistory.length} точек`;
   } else {
     ["m-min","m-max","m-spread","m-period"].forEach(id=>$(id).textContent="—");
     ["m-min-d","m-max-d","m-spread-p","m-period-rng"].forEach(id=>{
       $(id).textContent="—"; $(id).className="metric-delta muted";
     });
-    $("chart-hint").textContent = "Нет данных за период";
+    $("chart-hint").textContent = "Нет данных";
   }
-  renderChart(history);
+  renderChart(filteredHistory);
 }
 
 function renderChart(history){
   const ctx = $("chart").getContext("2d");
   if(state.chart) state.chart.destroy();
+  
   const labels = history.map(h=>h.date);
   const mins = history.map(h=>h.min_avg);
   const maxs = history.map(h=>h.max_avg);
-  // Вычисляем среднюю цену
   const mids = history.map(h => Math.round((h.min_avg + h.max_avg) / 2));
 
   const gMin = ctx.createLinearGradient(0,0,0,400);
