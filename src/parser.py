@@ -4,9 +4,11 @@ from datetime import date, datetime
 import config
 from filters import filter_listings
 from notify import send_low_data_alert, send_summary
-from providers import autoru, avito
+# ИМПОРТИРУЕМ ТОЛЬКО AUTORU
+from providers import autoru
 
-PROVIDERS = [("avito", avito), ("autoru", autoru)]
+# ОСТАВЛЯЕМ ТОЛЬКО AUTORU
+PROVIDERS = [("autoru", autoru)]
 log = logging.getLogger("parser")
 
 def _setup_logging() -> None:
