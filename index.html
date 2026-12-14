@@ -43,11 +43,16 @@
           <h2 id="asset-name">—</h2>
           <span class="asset-sub" id="asset-sub">—</span>
         </div>
-        <div class="period-tabs" id="period-tabs">
-          <button data-p="90">3M</button>
-          <button data-p="180" class="active">6M</button>
-          <button data-p="365">1Y</button>
-          <button data-p="0">ALL</button>
+        <div style="display:flex; gap:16px; align-items:center;">
+          <select id="year-select" style="background:#1a1f2e; color:#fff; border:1px solid #2f3545; padding:7px 12px; border-radius:6px; font-family:monospace; font-size:13px; outline:none; cursor:pointer;">
+            <!-- Годы заполнятся из JS -->
+          </select>
+          <div class="period-tabs" id="period-tabs">
+            <button data-p="90">3M</button>
+            <button data-p="180" class="active">6M</button>
+            <button data-p="365">1Y</button>
+            <button data-p="0">ALL</button>
+          </div>
         </div>
       </div>
 
