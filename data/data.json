@@ -1,0 +1,69 @@
+{
+  "generated_at": "2026-12-14T12:00:00Z",
+  "models": [
+    {
+      "name": "Lada Granta",
+      "years": {
+        "2020": [
+          {"date": "2026-12-14", "min_avg": 122000, "max_avg": 1697000}
+        ]
+      }
+    },
+    {
+      "name": "Lada Vesta",
+      "years": {
+        "2020": [
+          {"date": "2026-12-14", "min_avg": 355000, "max_avg": 2577000}
+        ]
+      }
+    },
+    {
+      "name": "Kia Rio",
+      "years": {
+        "2020": [
+          {"date": "2026-12-14", "min_avg": 112500, "max_avg": 2175000}
+        ]
+      }
+    },
+    {
+      "name": "Hyundai Solaris",
+      "years": {
+        "2020": [
+          {"date": "2026-12-14", "min_avg": 290000, "max_avg": 2125000}
+        ]
+      }
+    },
+    {
+      "name": "Toyota Camry",
+      "years": {
+        "2020": [
+          {"date": "2026-12-14", "min_avg": 92500, "max_avg": 5400000}
+        ]
+      }
+    },
+    {
+      "name": "Toyota Corolla",
+      "years": {}
+    },
+    {
+      "name": "Volkswagen Polo",
+      "years": {}
+    },
+    {
+      "name": "Renault Logan",
+      "years": {}
+    },
+    {
+      "name": "Skoda Octavia",
+      "years": {}
+    },
+    {
+      "name": "Nissan Qashqai",
+      "years": {
+        "2020": [
+          {"date": "2026-12-14", "min_avg": 425000, "max_avg": 2600000}
+        ]
+      }
+    }
+  ]
+}
