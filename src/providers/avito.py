@@ -1,7 +1,6 @@
 """Провайдер Авито через Apify."""
 from apify_client import ApifyClient
-from config import (APIFY_TOKEN, PROXY_URL, REQUEST_TIMEOUT_SEC,
-                    AVITO_ACTOR, REGION_AVITO)
+from config import APIFY_TOKEN, PROXY_URL, AVITO_ACTOR
 
 def _normalize(item: dict) -> dict:
     price_raw = item.get("price")
@@ -17,18 +16,21 @@ def _normalize(item: dict) -> dict:
     }
 
 def fetch(model_slug: str, sort: str) -> list[dict]:
-    """sort: 'min' | 'max'."""
     if not APIFY_TOKEN:
-        raise RuntimeError("APIFY_TOKEN не задан — установите env или USE_APIFY=False")
+        raise RuntimeError("APIFY_TOKEN не задан")
     client = ApifyClient(APIFY_TOKEN)
+    
+    # Формируем прямую ссылку на поиск (Пермский край, по модели)
+    search_url = f"https://www.avito.ru/permskiy_kray/avtomobili?q={model_slug}"
+    
     run_input = {
-        "keyword": model_slug,
-        "location": REGION_AVITO,
+        "startUrls": [{"url": search_url}],
         "maxResults": 15,
         "sort": f"price_{'asc' if sort == 'min' else 'desc'}",
-        "condition": "undamaged",
     }
     if PROXY_URL:
         run_input["proxyConfiguration"] = {"useApifyProxy": False, "proxyUrls": [PROXY_URL]}
+        
     run = client.actor(AVITO_ACTOR).call(run_input=run_input)
-    return [_normalize(i) for i in client.dataset(run["defaultDatasetId"]).iterate_items()]
+    # ИСПРАВЛЕНО: используем точку вместо квадратных скобок
+    return [_normalize(i) for i in client.dataset(run.default_dataset_id).iterate_items()]
