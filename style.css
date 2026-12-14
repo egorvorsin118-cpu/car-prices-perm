@@ -76,6 +76,7 @@ html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font-family:
 .legend .sw{width:10px;height:10px;border-radius:2px;display:inline-block}
 .sw.min{background:var(--up)}
 .sw.max{background:var(--down)}
+.sw.mid{background:#f3ba2f}
 .chart-hint{margin-left:auto;font-size:11px;color:var(--text-mute)}
 .chart-wrap{position:relative;height:460px;padding:16px}
 .footnote{margin-top:16px;font-size:11.5px;color:var(--text-mute);line-height:1.6;max-width:720px}
