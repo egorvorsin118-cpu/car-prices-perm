@@ -1,4 +1,45 @@
 {
-  "generated_at": "2026-12-13T07:38:24Z",
-  "models": []
+  "generated_at": "2026-12-14T05:41:17Z",
+  "models": [
+    {
+      "name": "Lada Granta",
+      "history": []
+    },
+    {
+      "name": "Lada Vesta",
+      "history": []
+    },
+    {
+      "name": "Kia Rio",
+      "history": []
+    },
+    {
+      "name": "Hyundai Solaris",
+      "history": []
+    },
+    {
+      "name": "Toyota Camry",
+      "history": []
+    },
+    {
+      "name": "Toyota Corolla",
+      "history": []
+    },
+    {
+      "name": "Volkswagen Polo",
+      "history": []
+    },
+    {
+      "name": "Renault Logan",
+      "history": []
+    },
+    {
+      "name": "Skoda Octavia",
+      "history": []
+    },
+    {
+      "name": "Nissan Qashqai",
+      "history": []
+    }
+  ]
 }
