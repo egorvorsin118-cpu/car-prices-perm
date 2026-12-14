@@ -1,6 +1,6 @@
 """Основной сбор: модель → провайдеры → фильтры → SQLite."""
 import json, logging, sqlite3, sys, time
-from datetime import date
+from datetime import date, datetime
 import config
 from filters import filter_listings
 from notify import send_low_data_alert, send_summary
@@ -23,10 +23,10 @@ def _setup_logging() -> None:
 def _init_db(conn: sqlite3.Connection) -> None:
     conn.execute("""
         CREATE TABLE IF NOT EXISTS daily (
-            date TEXT NOT NULL, model TEXT NOT NULL, source TEXT NOT NULL,
-            side TEXT NOT NULL, price INTEGER NOT NULL, url TEXT, title TEXT,
-            low_data INTEGER NOT NULL DEFAULT 0,
-            PRIMARY KEY (date, model, source, side, url)
+            date TEXT NOT NULL, model TEXT NOT NULL, year INTEGER NOT NULL, 
+            source TEXT NOT NULL, side TEXT NOT NULL, price INTEGER NOT NULL, 
+            url TEXT, title TEXT, low_data INTEGER NOT NULL DEFAULT 0,
+            PRIMARY KEY (date, model, year, source, side, url)
         )""")
     conn.commit()
 
@@ -64,10 +64,11 @@ def _write(conn, today, name, data) -> bool:
     for (src, side), items in data.items():
         for it in items:
             url = it.get("url") or f"{src}:{it['listing_id']}"
+            year = int(it.get("year") or 0)
             conn.execute(
-                "INSERT OR REPLACE INTO daily (date, model, source, side, price, url, title, low_data) "
-                "VALUES (?,?,?,?,?,?,?,?)",
-                (today, name, src, side, int(it["price"]), url, it.get("title", ""), int(low)),
+                "INSERT OR REPLACE INTO daily (date, model, year, source, side, price, url, title, low_data) "
+                "VALUES (?,?,?,?,?,?,?,?,?)",
+                (today, name, year, src, side, int(it["price"]), url, it.get("title", ""), int(low)),
             )
     conn.commit()
     return low
@@ -87,7 +88,22 @@ def main() -> int:
         return 2
 
     config.DATA_DIR.mkdir(parents=True, exist_ok=True)
-    models = json.loads(config.MODELS_JSON.read_text(encoding="utf-8"))
+    all_models = json.loads(config.MODELS_JSON.read_text(encoding="utf-8"))
+    
+    # --- ЛОГИКА РОТАЦИИ ПО МЕСЯЦАМ ---
+    month = datetime.now().month
+    batch_size = 10
+    total_models = len(all_models)
+    start_idx = ((month - 1) * batch_size) % total_models
+    
+    models_to_parse = []
+    for i in range(batch_size):
+        if total_models == 0: break
+        idx = (start_idx + i) % total_models
+        models_to_parse.append(all_models[idx])
+        
+    log.info("ROTATION: Месяц %d. Парсим %d моделей из %d (начиная с индекса %d)", 
+             month, len(models_to_parse), total_models, start_idx)
 
     conn = sqlite3.connect(config.DB_PATH)
     _init_db(conn)
@@ -95,10 +111,11 @@ def main() -> int:
 
     ok = err = zero = 0
     low_models = []
-    for entry in models:
+    
+    for entry in models_to_parse:
         name, slug = entry["name"], entry["slug"]
         try:
-            data = _collect(name, name)  # Передаем реальное имя
+            data = _collect(name, slug)
             total = sum(len(v) for v in data.values())
             if total == 0:
                 zero += 1
@@ -112,7 +129,7 @@ def main() -> int:
             log.exception("FAIL model=%s error=%s", name, exc)
 
     log.info("DONE ok=%d err=%d zero=%d low=%d", ok, err, zero, len(low_models))
-    send_summary(len(models), ok, err, zero, low_models)
+    send_summary(len(models_to_parse), ok, err, zero, low_models)
 
     persistent = _three_day_low(conn)
     if persistent:
