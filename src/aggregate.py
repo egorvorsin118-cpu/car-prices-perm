@@ -1,7 +1,5 @@
 """SQLite → data/data.json."""
-import json
-import logging
-import sqlite3
+import json, logging, sqlite3
 from datetime import datetime, timezone
 import config
 
@@ -12,31 +10,37 @@ def main() -> None:
     conn = sqlite3.connect(config.DB_PATH)
     conn.row_factory = sqlite3.Row
     rows = conn.execute(
-        "SELECT model, date, side, price FROM daily ORDER BY model, date"
+        "SELECT model, year, date, side, price FROM daily ORDER BY model, year, date"
     ).fetchall()
 
+    # {model: {year: {date: {"min": [], "max": []}}}}
     bucket = {}
     for r in rows:
-        bucket.setdefault(r["model"], {}).setdefault(r["date"], {"min": [], "max": []})
-        bucket[r["model"]][r["date"]][r["side"]].append(r["price"])
+        m, y, d = r["model"], str(r["year"]), r["date"]
+        bucket.setdefault(m, {}).setdefault(y, {}).setdefault(d, {"min": [], "max": []})
+        bucket[m][y][d][r["side"]].append(r["price"])
 
     all_models = json.loads(config.MODELS_JSON.read_text(encoding="utf-8"))
     models_out = []
     
     for entry in all_models:
         model = entry["name"]
-        history = []
+        years_data = {}
         if model in bucket:
-            for d in sorted(bucket[model].keys()):
-                mins, maxs = bucket[model][d]["min"], bucket[model][d]["max"]
-                if not mins or not maxs:
-                    continue
-                history.append({
-                    "date": d,
-                    "min_avg": int(sum(mins) / len(mins)),
-                    "max_avg": int(sum(maxs) / len(maxs)),
-                })
-        models_out.append({"name": model, "history": history})
+            for y in bucket[model]:
+                history = []
+                for d in sorted(bucket[model][y].keys()):
+                    mins = bucket[model][y][d]["min"]
+                    maxs = bucket[model][y][d]["max"]
+                    if not mins or not maxs: continue
+                    history.append({
+                        "date": d,
+                        "min_avg": int(sum(mins) / len(mins)),
+                        "max_avg": int(sum(maxs) / len(maxs)),
+                    })
+                if history:
+                    years_data[y] = history
+        models_out.append({"name": model, "years": years_data})
 
     payload = {
         "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
