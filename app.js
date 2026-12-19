@@ -70,6 +70,10 @@ async function load(){
   const dt = new Date(state.data.generated_at);
   $("updated").textContent = dt.toLocaleString("ru-RU",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
   $("count").textContent = state.models.length;
+  $("model-search").addEventListener("input", (e) => {
+    state.search = e.target.value.trim().toLowerCase();
+    renderModelList();
+  });
 
   renderTicker();
   renderModelList();
@@ -105,9 +109,17 @@ function renderTicker(){
 function renderModelList(){
   const list = $("model-list");
   list.innerHTML = "";
-  state.models.forEach(m=>{
-    const latest = getLatestModelData(m);
-    const d = latest ? dayDelta(latest.history) : null;
+  const q = state.search || "";
+  const models = q ? state.models.filter(m => m.name.toLowerCase().includes(q)) : state.models;
+
+  if (!models.length) {
+    list.innerHTML = `<div class="loading">Ничего не найдено</div>`;
+    return;
+  }
+
+  models.forEach(m=>{
+    const h = m.history, last = h[h.length-1];
+    const d = dayDelta(h);
     const cls = deltaClass(d);
     const sparkColor = cls==="up"?"#0ecb81":cls==="down"?"#f6465d":"#787b86";
     const row = document.createElement("div");
@@ -115,10 +127,10 @@ function renderModelList(){
     row.dataset.name = m.name;
     row.innerHTML = `
       <div class="name" title="${m.name}">${m.name}</div>
-      <div class="num">${latest ? fmtCompact(latest.data.min_avg) : "—"}</div>
-      <div class="num max">${latest ? fmtCompact(latest.data.max_avg) : "—"}</div>
-      <div class="delta ${cls}">${latest ? fmtPct(d) : "—"}</div>
-      <div class="spark">${latest ? sparkline(latest.history.slice(-30), sparkColor) : ""}</div>
+      <div class="num">${fmtCompact(last?.min_avg)}</div>
+      <div class="num max">${fmtCompact(last?.max_avg)}</div>
+      <div class="delta ${cls}">${fmtPct(d)}</div>
+      <div class="spark">${sparkline(h.slice(-30), sparkColor)}</div>
     `;
     row.addEventListener("click",()=>selectModel(m.name));
     list.appendChild(row);
