@@ -9,6 +9,33 @@
   <link rel="stylesheet" href="catalog.css" />
 </head>
 <body>
+  <script>
+    (function () {
+      const PASSWORD = "perm-cars-2026";   // ← поменяйте на свой пароль
+      const KEY = "catalog_ok";
+
+      // Уже вводили — пускаем
+      if (localStorage.getItem(KEY) === "1") return;
+
+      // Спрашиваем пароль
+      const entered = prompt("🔒 Каталог только для администратора.\nВведите пароль:");
+
+      if (entered === null) {
+        document.body.style.background = "#0b0e11";
+        document.body.innerHTML = '<div style="text-align:center;padding:120px;color:#787b86;font-family:monospace;font-size:16px">Доступ запрещён</div>';
+        throw new Error("blocked");
+      }
+      if (entered !== PASSWORD) {
+        document.body.style.background = "#0b0e11";
+        document.body.innerHTML = '<div style="text-align:center;padding:120px;color:#f6465d;font-family:monospace;font-size:16px">Неверный пароль<br><br><a href="catalog.html" style="color:#2962ff">Попробовать снова</a></div>';
+        throw new Error("wrong password");
+      }
+      localStorage.setItem(KEY, "1");
+    })();
+  </script>
+
+  <header class="topbar">
+  ...
   <header class="topbar">
     <div class="brand">
       <span class="brand-mark">◈</span>
