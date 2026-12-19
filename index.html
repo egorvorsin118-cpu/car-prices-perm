@@ -17,8 +17,8 @@
     <div class="ticker-strip" aria-hidden="true">
       <div class="ticker-track" id="ticker-track"></div>
     </div>
-        <div class="top-meta">
-      
+    <div class="top-meta">
+      <a href="catalog.html" class="nav-link">Каталог →</a>
       <span class="live"><span class="dot"></span>LIVE</span>
       <span id="updated">—</span>
     </div>
@@ -29,6 +29,9 @@
       <div class="panel-head">
         <span>Модели</span>
         <span class="count" id="count">0</span>
+      </div>
+      <div class="models-search">
+        <input id="model-search" type="text" placeholder="Поиск: camry, granta…" autocomplete="off" />
       </div>
       <div class="models-head">
         <span>Актив</span><span>Мин</span><span>Макс</span><span>Δ%</span>
@@ -46,7 +49,6 @@
         </div>
         <div style="display:flex; gap:16px; align-items:center;">
           <select id="year-select" style="background:#1a1f2e; color:#fff; border:1px solid #2f3545; padding:7px 12px; border-radius:6px; font-family:monospace; font-size:13px; outline:none; cursor:pointer;">
-            <!-- Годы заполнятся из JS -->
           </select>
           <div class="period-tabs" id="period-tabs">
             <button data-p="90">3M</button>
