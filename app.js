@@ -1,6 +1,6 @@
 "use strict";
 
-const state = { data:null, models:[], current:null, search:"", period:180, chart:null, selectedYear:null };
+const state = { data:null, models:[], current:null, selectedYear:null, search:"", period:180, chart:null };
 const $ = (id) => document.getElementById(id);
 
 const nf = new Intl.NumberFormat("ru-RU");
@@ -42,14 +42,14 @@ function sparkline(history, color){
   return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><polyline points="${pts}" fill="none" stroke="${color}" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
 }
 
-// Ищет самый свежий год и данные для сайдбара
+// Возвращает { year, history, data } — самый свежий год с данными
 function getLatestModelData(model) {
-  if (!model.years) return null;
+  if (!model || !model.years) return null;
   const years = Object.keys(model.years).sort((a, b) => b - a);
   for (const y of years) {
     const hist = model.years[y];
     if (hist && hist.length > 0) {
-      return { year: y, data: hist[hist.length - 1], history: hist };
+      return { year: y, history: hist, data: hist[hist.length - 1] };
     }
   }
   return null;
@@ -66,20 +66,29 @@ async function load(){
     return;
   }
   state.models = state.data.models || [];
-  
+
   const dt = new Date(state.data.generated_at);
   $("updated").textContent = dt.toLocaleString("ru-RU",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
   $("count").textContent = state.models.length;
-  $("model-search").addEventListener("input", (e) => {
-    state.search = e.target.value.trim().toLowerCase();
-    renderModelList();
-  });
 
   renderTicker();
-  renderModelList();
-  
-  if (state.models.length > 0) {
-    selectModel(state.models[0].name);
+
+  // Поиск
+  const searchEl = $("model-search");
+  if (searchEl) {
+    searchEl.addEventListener("input", (e) => {
+      state.search = e.target.value.trim().toLowerCase();
+      renderModelList();
+    });
+  }
+
+  // Стартовая модель — первая с данными
+  const firstWithData = state.models.find(m => getLatestModelData(m));
+  if (firstWithData) {
+    selectModel(firstWithData.name);
+  } else {
+    renderModelList();
+    $("model-list").innerHTML = `<div class="loading">В data.json нет моделей с данными</div>`;
   }
 
   document.querySelectorAll("#period-tabs button").forEach(btn=>{
@@ -94,15 +103,19 @@ async function load(){
 
 function renderTicker(){
   const track = $("ticker-track");
-  const items = state.models.map(m => {
-    const latest = getLatestModelData(m);
-    if (!latest) return "";
-    const d = dayDelta(latest.history) ?? 0;
-    const cls = deltaClass(d);
-    const color = cls==="up"?"var(--up)":cls==="down"?"var(--down)":"var(--text-dim)";
-    const arrow = d>0?"▲":d<0?"▼":"•";
-    return `<span class="tick"><b>${m.name}</b><span>${fmtCompact(latest.data.max_avg)}</span><span style="color:${color}">${arrow} ${fmtPct(Math.abs(d))}</span></span>`;
-  });
+  if (!track) return;
+  const items = state.models
+    .map(m => {
+      const latest = getLatestModelData(m);
+      if (!latest) return "";
+      const d = dayDelta(latest.history) ?? 0;
+      const cls = deltaClass(d);
+      const color = cls==="up"?"var(--up)":cls==="down"?"var(--down)":"var(--text-dim)";
+      const arrow = d>0?"▲":d<0?"▼":"•";
+      return `<span class="tick"><b>${m.name}</b><span>${fmtCompact(latest.data.max_avg)}</span><span style="color:${color}">${arrow} ${fmtPct(Math.abs(d))}</span></span>`;
+    })
+    .filter(Boolean)
+    .slice(0, 30);
   track.innerHTML = items.join("") + items.join("");
 }
 
@@ -110,7 +123,9 @@ function renderModelList(){
   const list = $("model-list");
   list.innerHTML = "";
   const q = state.search || "";
-  const models = q ? state.models.filter(m => m.name.toLowerCase().includes(q)) : state.models;
+  const models = q
+    ? state.models.filter(m => m.name.toLowerCase().includes(q))
+    : state.models;
 
   if (!models.length) {
     list.innerHTML = `<div class="loading">Ничего не найдено</div>`;
@@ -118,8 +133,8 @@ function renderModelList(){
   }
 
   models.forEach(m=>{
-    const h = m.history, last = h[h.length-1];
-    const d = dayDelta(h);
+    const latest = getLatestModelData(m);
+    const d = latest ? dayDelta(latest.history) : null;
     const cls = deltaClass(d);
     const sparkColor = cls==="up"?"#0ecb81":cls==="down"?"#f6465d":"#787b86";
     const row = document.createElement("div");
@@ -127,10 +142,10 @@ function renderModelList(){
     row.dataset.name = m.name;
     row.innerHTML = `
       <div class="name" title="${m.name}">${m.name}</div>
-      <div class="num">${fmtCompact(last?.min_avg)}</div>
-      <div class="num max">${fmtCompact(last?.max_avg)}</div>
-      <div class="delta ${cls}">${fmtPct(d)}</div>
-      <div class="spark">${sparkline(h.slice(-30), sparkColor)}</div>
+      <div class="num">${latest ? fmtCompact(latest.data.min_avg) : "—"}</div>
+      <div class="num max">${latest ? fmtCompact(latest.data.max_avg) : "—"}</div>
+      <div class="delta ${latest ? cls : "flat"}">${latest ? fmtPct(d) : "—"}</div>
+      <div class="spark">${latest ? sparkline(latest.history.slice(-30), sparkColor) : ""}</div>
     `;
     row.addEventListener("click",()=>selectModel(m.name));
     list.appendChild(row);
@@ -142,45 +157,48 @@ function selectModel(name){
   document.querySelectorAll(".model-row").forEach(r=>{
     r.classList.toggle("active", r.dataset.name===name);
   });
-  
+
   const model = state.models.find(m => m.name === name);
   const yearSelect = $("year-select");
-  yearSelect.innerHTML = "";
-  
-  if (model && model.years) {
-    const years = Object.keys(model.years).sort((a, b) => b - a);
-    if (years.length > 0) {
+  if (yearSelect) {
+    yearSelect.innerHTML = "";
+    if (model && model.years) {
+      const years = Object.keys(model.years).sort((a, b) => b - a);
       years.forEach(y => {
         const opt = document.createElement("option");
         opt.value = y;
         opt.textContent = y + " год";
         yearSelect.appendChild(opt);
       });
-      state.selectedYear = years[0]; // По умолчанию самый свежий
+      state.selectedYear = years[0] || null;
     } else {
       state.selectedYear = null;
     }
-  } else {
-    state.selectedYear = null;
+    yearSelect.onchange = () => {
+      state.selectedYear = yearSelect.value;
+      renderAsset();
+    };
   }
-  
-  yearSelect.onchange = () => {
-    state.selectedYear = yearSelect.value;
-    renderAsset();
-  };
-  
   renderAsset();
+  renderModelList(); // подсветка активной строки
 }
 
 function renderAsset(){
   const model = state.models.find(m=>m.name===state.current);
-  if(!model) return;
+  if(!model){
+    $("asset-name").textContent = "—";
+    $("asset-sub").textContent = "—";
+    return;
+  }
 
   let history = [];
   if (model.years && state.selectedYear && model.years[state.selectedYear]) {
     history = model.years[state.selectedYear];
+  } else {
+    const latest = getLatestModelData(model);
+    if (latest) history = latest.history;
   }
-  
+
   const filteredHistory = sliceByPeriod(history, state.period);
   const last = filteredHistory[filteredHistory.length-1];
 
@@ -219,7 +237,7 @@ function renderAsset(){
 function renderChart(history){
   const ctx = $("chart").getContext("2d");
   if(state.chart) state.chart.destroy();
-  
+
   const labels = history.map(h=>h.date);
   const mins = history.map(h=>h.min_avg);
   const maxs = history.map(h=>h.max_avg);
@@ -236,13 +254,13 @@ function renderChart(history){
     type:"line",
     data:{ labels, datasets:[
       { label:"min_avg", data:mins, borderColor:"#0ecb81", backgroundColor:gMin,
-        fill:true, tension:0.25, pointRadius:0, pointHoverRadius:4,
+        fill:true, tension:0.25, pointRadius: history.length === 1 ? 5 : 0, pointHoverRadius:5,
         pointHoverBackgroundColor:"#0ecb81", pointHoverBorderColor:"#0b0e11", borderWidth:1.8 },
       { label:"max_avg", data:maxs, borderColor:"#f6465d", backgroundColor:gMax,
-        fill:true, tension:0.25, pointRadius:0, pointHoverRadius:4,
+        fill:true, tension:0.25, pointRadius: history.length === 1 ? 5 : 0, pointHoverRadius:5,
         pointHoverBackgroundColor:"#f6465d", pointHoverBorderColor:"#0b0e11", borderWidth:1.8 },
       { label:"mid_avg", data:mids, borderColor:"#f3ba2f", backgroundColor:"transparent",
-        borderDash:[5,5], tension:0.25, pointRadius:0, pointHoverRadius:4,
+        borderDash:[5,5], tension:0.25, pointRadius: history.length === 1 ? 4 : 0, pointHoverRadius:5,
         pointHoverBackgroundColor:"#f3ba2f", pointHoverBorderColor:"#0b0e11", borderWidth:1.5 }
     ]},
     options:{
