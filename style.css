@@ -115,3 +115,4 @@ html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font-family:
   outline: none;
 }
 .models-search input:focus { border-color: var(--accent); }
+.models-search input::placeholder { color: var(--text-mute); }
