@@ -1,6 +1,6 @@
 "use strict";
 
-const state = { data:null, models:[], current:null, selectedYear:null, period:180, chart:null };
+const state = { data:null, models:[], current:null, search:"", period:180, chart:null, selectedYear:null };
 const $ = (id) => document.getElementById(id);
 
 const nf = new Intl.NumberFormat("ru-RU");
