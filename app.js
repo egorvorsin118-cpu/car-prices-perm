@@ -2,7 +2,7 @@
 
 const state = {
   data:null, models:[], current:null, selectedYear:null,
-  search:"", period:180, chart:null,
+  search:"", brandFilter:"", period:180, chart:null,
   sortMode:"delta-desc",
   deltas:{},
 };
@@ -32,7 +32,6 @@ function sliceByPeriod(history, days){
   return history.filter(h=>h.date>=iso);
 }
 
-// Возвращает {year, history, data} — год с наибольшим числом точек (при равенстве — свежий)
 function getBestYearData(model) {
   if (!model || !model.years) return null;
   let best = null;
@@ -52,7 +51,6 @@ function getBestYearData(model) {
   };
 }
 
-// Дельта ВНУТРИ одного года (по датам). При <2 точках → null
 function getYearDelta(history) {
   if (!history || history.length < 2) return null;
   const sorted = history.slice().sort((a,b) => a.date.localeCompare(b.date));
@@ -83,6 +81,42 @@ function sparkline(history, color){
   return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><polyline points="${pts}" fill="none" stroke="${color}" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
 }
 
+function populateBrandSelect() {
+  const brandSel = $("brand-select");
+  if (!brandSel) return;
+
+  const brandCount = new Map();
+  for (const m of state.models) {
+    const mark = (m.mark || "").trim();
+    if (!mark) continue;
+    brandCount.set(mark, (brandCount.get(mark) || 0) + 1);
+  }
+
+  // Сортировка: топ-марки по количеству моделей вверху
+  const brands = [...brandCount.keys()].sort((a, b) => {
+    const diff = brandCount.get(b) - brandCount.get(a);
+    if (diff !== 0) return diff;
+    return a.localeCompare(b, "ru");
+  });
+
+  brandSel.innerHTML = `<option value="">Все марки (${state.models.length})</option>`;
+  for (const b of brands) {
+    const opt = document.createElement("option");
+    opt.value = b;
+    opt.textContent = `${b} (${brandCount.get(b)})`;
+    brandSel.appendChild(opt);
+  }
+
+  brandSel.addEventListener("change", (e) => {
+    state.brandFilter = e.target.value;
+    renderModelList();
+    const first = $("model-list").querySelector(".model-row");
+    if (first && first.dataset.name && first.dataset.name !== state.current) {
+      selectModel(first.dataset.name);
+    }
+  });
+}
+
 async function load(){
   try {
     const resp = await fetch("data/data.json",{cache:"no-store"});
@@ -95,7 +129,6 @@ async function load(){
   }
   state.models = state.data.models || [];
 
-  // Считаем дельту для каждой модели — ВНУТРИ её «лучшего» года
   state.deltas = {};
   for (const m of state.models) {
     const best = getBestYearData(m);
@@ -107,6 +140,7 @@ async function load(){
   $("updated").textContent = dt.toLocaleString("ru-RU",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
   $("count").textContent = state.models.length;
 
+  populateBrandSelect();
   renderTicker();
 
   const searchEl = $("model-search");
@@ -166,12 +200,20 @@ function renderModelList(){
   const list = $("model-list");
   list.innerHTML = "";
   const q = state.search || "";
-  let models = q
-    ? state.models.filter(m => m.name.toLowerCase().includes(q))
-    : state.models.slice();
+  const bf = state.brandFilter || "";
+
+  let models = state.models.slice();
+  if (bf) {
+    models = models.filter(m => (m.mark || "").trim() === bf);
+  }
+  if (q) {
+    models = models.filter(m => m.name.toLowerCase().includes(q));
+  }
+
+  $("count").textContent = models.length;
 
   if (!models.length) {
-    list.innerHTML = `<div class="loading">Ничего не найдено</div>`;
+    list.innerHTML = `<div class="loading">Ничего не найдено${bf ? ' по марке ' + bf : ''}</div>`;
     return;
   }
 
@@ -250,7 +292,6 @@ function selectModel(name){
     };
   }
   renderAsset();
-  renderModelList();
 }
 
 function renderAsset(){
