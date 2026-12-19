@@ -1,121 +1,133 @@
-<!DOCTYPE html>
-<html lang="ru">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="theme-color" content="#0b0e11" />
-  <title>CAR/PRICE PERM — Каталог</title>
-  <link rel="stylesheet" href="style.css" />
-  <link rel="stylesheet" href="catalog.css" />
-</head>
-<body>
-  <header class="topbar">
-    <div class="brand">
-      <span class="brand-mark">◈</span>
-      <span class="brand-name">CAR<span class="brand-slash">/</span>PRICE</span>
-      <span class="brand-tag">CATALOG</span>
-    </div>
-    <div class="top-meta">
-      <a href="index.html" class="nav-link">← Графики</a>
-      <span class="live"><span class="dot"></span>LIVE</span>
-      <span id="updated">—</span>
-    </div>
-  </header>
+.catalog-layout {
+  display: grid;
+  grid-template-columns: 300px 1fr;
+  gap: 24px;
+  padding: 24px 28px 40px;
+  max-width: 1600px;
+  margin: 0 auto;
+}
 
-  <main class="catalog-layout">
-    <aside class="filters">
-      <div class="filter-group">
-        <label>Марка</label>
-        <select id="mark-select">
-          <option value="">Все марки</option>
-        </select>
-      </div>
+.filters {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 18px;
+  position: sticky;
+  top: 68px;
+  align-self: start;
+  max-height: calc(100vh - 90px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
 
-      <div class="filter-group">
-        <label>Модель (поиск)</label>
-        <input id="model-input" type="text" placeholder="например Granta" />
-      </div>
+.filter-group { display: flex; flex-direction: column; gap: 5px; }
+.filter-group label {
+  font-size: 11px; text-transform: uppercase; letter-spacing: .8px;
+  color: var(--text-mute); font-weight: 600;
+}
+.filter-group input, .filter-group select {
+  background: var(--panel-2); border: 1px solid var(--border);
+  border-radius: 6px; padding: 8px 10px; color: var(--text);
+  font-family: var(--mono); font-size: 13px; outline: none;
+}
+.filter-group input:focus, .filter-group select:focus { border-color: var(--accent); }
 
-      <div class="filter-row">
-        <div class="filter-group">
-          <label>Год от</label>
-          <input id="year-from" type="number" placeholder="1990" />
-        </div>
-        <div class="filter-group">
-          <label>до</label>
-          <input id="year-to" type="number" placeholder="2026" />
-        </div>
-      </div>
+.filter-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 
-      <div class="filter-row">
-        <div class="filter-group">
-          <label>Цена от, ₽</label>
-          <input id="price-from" type="number" placeholder="0" />
-        </div>
-        <div class="filter-group">
-          <label>до</label>
-          <input id="price-to" type="number" placeholder="10000000" />
-        </div>
-      </div>
+.btn-reset {
+  background: transparent; border: 1px solid var(--border-hi);
+  color: var(--text-dim); padding: 9px 14px; border-radius: 6px;
+  cursor: pointer; font-family: var(--mono); font-size: 12px;
+  font-weight: 600; transition: all .15s; margin-top: 6px;
+}
+.btn-reset:hover { color: var(--text); border-color: var(--text-dim); }
 
-      <div class="filter-row">
-        <div class="filter-group">
-          <label>Пробег от, км</label>
-          <input id="mileage-from" type="number" placeholder="0" />
-        </div>
-        <div class="filter-group">
-          <label>до</label>
-          <input id="mileage-to" type="number" placeholder="500000" />
-        </div>
-      </div>
+.results { min-width: 0; }
+.results-head {
+  display: flex; justify-content: space-between; align-items: baseline;
+  margin-bottom: 14px; flex-wrap: wrap; gap: 10px;
+}
+.results-head h1 { margin: 0; font-size: 22px; font-weight: 700; }
+.results-meta { font-family: var(--mono); font-size: 13px; color: var(--text-dim); }
 
-      <div class="filter-group">
-        <label>Кузов</label>
-        <select id="body-select"><option value="">Любой</option></select>
-      </div>
+.sorting {
+  margin-bottom: 16px; font-family: var(--mono);
+  font-size: 12px; color: var(--text-dim);
+}
+.sorting select {
+  background: var(--panel); color: var(--text);
+  border: 1px solid var(--border); border-radius: 6px;
+  padding: 6px 10px; font-family: var(--mono); font-size: 12px;
+  margin-left: 6px; cursor: pointer;
+}
 
-      <div class="filter-group">
-        <label>Коробка</label>
-        <select id="trans-select"><option value="">Любая</option></select>
-      </div>
+.offers-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 14px;
+}
 
-      <div class="filter-group">
-        <label>Топливо</label>
-        <select id="fuel-select"><option value="">Любое</option></select>
-      </div>
+.offer-card {
+  background: var(--panel); border: 1px solid var(--border);
+  border-radius: 10px; padding: 14px;
+  display: flex; flex-direction: column; gap: 8px;
+  transition: border-color .15s, transform .1s;
+  text-decoration: none; color: inherit;
+}
+.offer-card:hover { border-color: var(--accent); transform: translateY(-2px); }
 
-      <button id="reset-btn" class="btn-reset">Сбросить фильтры</button>
-    </aside>
+.offer-title { font-weight: 700; font-size: 14px; color: var(--text); line-height: 1.3; }
+.offer-price {
+  font-family: var(--mono); font-size: 20px; font-weight: 800;
+  color: var(--up); letter-spacing: .3px;
+}
+.offer-meta {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px;
+  font-size: 11.5px; font-family: var(--mono);
+  color: var(--text-dim); margin-top: 4px;
+}
+.offer-meta span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-    <section class="results">
-      <div class="results-head">
-        <h1 id="title">Каталог объявлений</h1>
-        <div class="results-meta">
-          <span id="total-info">—</span>
-        </div>
-      </div>
+.offer-city {
+  font-size: 11.5px; color: var(--text-mute);
+  margin-top: auto; padding-top: 6px; border-top: 1px solid var(--border);
+}
 
-      <div class="sorting">
-        <label>Сортировка:
-          <select id="sort-select">
-            <option value="price-asc">Цена ↑</option>
-            <option value="price-desc">Цена ↓</option>
-            <option value="year-desc">Год ↓ (новые)</option>
-            <option value="year-asc">Год ↑ (старые)</option>
-            <option value="mileage-asc">Пробег ↑</option>
-            <option value="mileage-desc">Пробег ↓</option>
-          </select>
-        </label>
-      </div>
+.pagination {
+  display: flex; justify-content: center; align-items: center;
+  gap: 6px; margin-top: 24px; flex-wrap: wrap;
+  font-family: var(--mono); font-size: 13px;
+}
+.pagination button {
+  background: var(--panel); border: 1px solid var(--border);
+  color: var(--text-dim); padding: 6px 12px; border-radius: 6px;
+  cursor: pointer; font-family: var(--mono); transition: all .12s;
+}
+.pagination button:hover:not(:disabled) {
+  color: var(--text); border-color: var(--border-hi);
+}
+.pagination button.active {
+  background: var(--accent); border-color: var(--accent);
+  color: #fff; font-weight: 700;
+}
+.pagination button:disabled { opacity: .4; cursor: not-allowed; }
+.pagination .dots { color: var(--text-mute); }
 
-      <div id="offers-grid" class="offers-grid">
-        <div class="loading">Загрузка каталога…</div>
-      </div>
+.nav-link {
+  color: var(--text-dim); text-decoration: none;
+  font-size: 12px; font-family: var(--mono);
+  transition: color .15s; padding: 4px 8px; border-radius: 4px;
+}
+.nav-link:hover { color: var(--text); background: var(--panel-2); }
 
-      <div id="pagination" class="pagination"></div>
-    </section>
-  </main>
+.loading {
+  color: var(--text-dim); padding: 40px 20px;
+  text-align: center; font-family: var(--mono); font-size: 13px;
+}
 
-  <script src="catalog.js"></script>
-</body>
-</html>
+@media (max-width: 900px) {
+  .catalog-layout { grid-template-columns: 1fr; padding: 14px; }
+  .filters { position: static; max-height: none; }
+}
