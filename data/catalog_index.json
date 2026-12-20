@@ -1,11 +1,395 @@
 {
-  "generated_at": "2026-12-20T14:45:35.316Z",
+  "generated_at": "2026-12-20T15:08:34.109Z",
   "region": "perm",
-  "total": 2,
+  "total": 7221,
   "marks": [
     {
+      "id": "lada",
+      "count": 1346
+    },
+    {
+      "id": "toyota",
+      "count": 454
+    },
+    {
+      "id": "haval",
+      "count": 379
+    },
+    {
+      "id": "kia",
+      "count": 357
+    },
+    {
+      "id": "volkswagen",
+      "count": 327
+    },
+    {
+      "id": "hyundai",
+      "count": 294
+    },
+    {
+      "id": "renault",
+      "count": 247
+    },
+    {
+      "id": "chevrolet",
+      "count": 226
+    },
+    {
+      "id": "nissan",
+      "count": 214
+    },
+    {
+      "id": "bmw",
+      "count": 204
+    },
+    {
+      "id": "geely",
+      "count": 202
+    },
+    {
+      "id": "changan",
+      "count": 195
+    },
+    {
+      "id": "ford",
+      "count": 187
+    },
+    {
+      "id": "tenet",
+      "count": 168
+    },
+    {
+      "id": "skoda",
+      "count": 151
+    },
+    {
+      "id": "opel",
+      "count": 150
+    },
+    {
+      "id": "mitsubishi",
+      "count": 146
+    },
+    {
+      "id": "mercedesbenz",
+      "count": 130
+    },
+    {
+      "id": "audi",
+      "count": 126
+    },
+    {
+      "id": "belgee",
+      "count": 126
+    },
+    {
+      "id": "mazda",
+      "count": 119
+    },
+    {
+      "id": "lexus",
+      "count": 106
+    },
+    {
+      "id": "honda",
+      "count": 94
+    },
+    {
+      "id": "chery",
+      "count": 79
+    },
+    {
+      "id": "porsche",
+      "count": 65
+    },
+    {
+      "id": "peugeot",
+      "count": 63
+    },
+    {
+      "id": "gac",
+      "count": 54
+    },
+    {
+      "id": "tank",
+      "count": 54
+    },
+    {
+      "id": "subaru",
+      "count": 51
+    },
+    {
+      "id": "daewoo",
+      "count": 50
+    },
+    {
+      "id": "suzuki",
+      "count": 50
+    },
+    {
+      "id": "landrover",
+      "count": 48
+    },
+    {
+      "id": "tenetplus",
+      "count": 44
+    },
+    {
+      "id": "sollers",
+      "count": 39
+    },
+    {
+      "id": "evolute",
+      "count": 37
+    },
+    {
+      "id": "volvo",
+      "count": 37
+    },
+    {
+      "id": "citroen",
+      "count": 34
+    },
+    {
+      "id": "voyah",
+      "count": 29
+    },
+    {
+      "id": "infiniti",
+      "count": 28
+    },
+    {
+      "id": "exeed",
+      "count": 22
+    },
+    {
+      "id": "lifan",
+      "count": 22
+    },
+    {
+      "id": "hongqi",
+      "count": 21
+    },
+    {
+      "id": "ssangyong",
+      "count": 21
+    },
+    {
+      "id": "deepal",
+      "count": 19
+    },
+    {
+      "id": "datsun",
+      "count": 18
+    },
+    {
+      "id": "cadillac",
+      "count": 14
+    },
+    {
+      "id": "omoda",
+      "count": 13
+    },
+    {
+      "id": "greatwall",
+      "count": 12
+    },
+    {
+      "id": "jac",
+      "count": 12
+    },
+    {
+      "id": "jaguar",
+      "count": 12
+    },
+    {
+      "id": "volga",
+      "count": 11
+    },
+    {
+      "id": "fiat",
+      "count": 9
+    },
+    {
+      "id": "jeep",
+      "count": 9
+    },
+    {
+      "id": "zeekr",
+      "count": 9
+    },
+    {
+      "id": "daihatsu",
+      "count": 8
+    },
+    {
+      "id": "tesla",
+      "count": 7
+    },
+    {
+      "id": "vortex",
+      "count": 7
+    },
+    {
+      "id": "liautolixiang",
+      "count": 6
+    },
+    {
+      "id": "nordcross",
+      "count": 6
+    },
+    {
+      "id": "ravon",
+      "count": 6
+    },
+    {
+      "id": "avatr",
+      "count": 5
+    },
+    {
+      "id": "dongfeng",
+      "count": 5
+    },
+    {
+      "id": "jetour",
+      "count": 5
+    },
+    {
+      "id": "seat",
+      "count": 5
+    },
+    {
+      "id": "xpeng",
+      "count": 5
+    },
+    {
+      "id": "faw",
+      "count": 4
+    },
+    {
+      "id": "livan",
+      "count": 4
+    },
+    {
+      "id": "mini",
+      "count": 4
+    },
+    {
+      "id": "renaultsamsung",
+      "count": 4
+    },
+    {
+      "id": "solaris",
+      "count": 4
+    },
+    {
+      "id": "wey",
+      "count": 4
+    },
+    {
       "id": "acura",
+      "count": 3
+    },
+    {
+      "id": "buick",
+      "count": 3
+    },
+    {
+      "id": "chrysler",
+      "count": 3
+    },
+    {
+      "id": "genesis",
+      "count": 3
+    },
+    {
+      "id": "haima",
+      "count": 3
+    },
+    {
+      "id": "jaecoo",
+      "count": 3
+    },
+    {
+      "id": "ram",
+      "count": 3
+    },
+    {
+      "id": "skm",
+      "count": 3
+    },
+    {
+      "id": "xcite",
+      "count": 3
+    },
+    {
+      "id": "xiaomi",
+      "count": 3
+    },
+    {
+      "id": "baic",
       "count": 2
+    },
+    {
+      "id": "dacia",
+      "count": 2
+    },
+    {
+      "id": "hummer",
+      "count": 2
+    },
+    {
+      "id": "knewstar",
+      "count": 2
+    },
+    {
+      "id": "seres",
+      "count": 2
+    },
+    {
+      "id": "smart",
+      "count": 2
+    },
+    {
+      "id": "aito",
+      "count": 1
+    },
+    {
+      "id": "bentley",
+      "count": 1
+    },
+    {
+      "id": "foton",
+      "count": 1
+    },
+    {
+      "id": "irankhodro",
+      "count": 1
+    },
+    {
+      "id": "kaiyi",
+      "count": 1
+    },
+    {
+      "id": "maserati",
+      "count": 1
+    },
+    {
+      "id": "ora",
+      "count": 1
+    },
+    {
+      "id": "plymouth",
+      "count": 1
+    },
+    {
+      "id": "skywell",
+      "count": 1
+    },
+    {
+      "id": "zotye",
+      "count": 1
     }
   ]
 }
