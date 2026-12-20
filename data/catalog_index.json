@@ -1,242 +1,182 @@
 {
-  "generated_at": "2026-12-19T11:55:34.122Z",
+  "generated_at": "2026-12-20T14:45:35.316Z",
   "region": "perm",
-  "total": 3658,
+  "total": 1863,
   "marks": [
     {
-      "id": "lada",
-      "count": 526
+      "id": "toyota",
+      "count": 215
     },
     {
-      "id": "toyota",
-      "count": 311
+      "id": "lada",
+      "count": 166
     },
     {
       "id": "volkswagen",
-      "count": 216
-    },
-    {
-      "id": "kia",
-      "count": 201
-    },
-    {
-      "id": "hyundai",
-      "count": 198
+      "count": 119
     },
     {
       "id": "bmw",
-      "count": 165
-    },
-    {
-      "id": "renault",
-      "count": 146
+      "count": 95
     },
     {
       "id": "nissan",
-      "count": 128
-    },
-    {
-      "id": "chevrolet",
-      "count": 117
-    },
-    {
-      "id": "ford",
-      "count": 112
-    },
-    {
-      "id": "skoda",
-      "count": 98
-    },
-    {
-      "id": "mercedesbenz",
-      "count": 97
-    },
-    {
-      "id": "mitsubishi",
-      "count": 89
+      "count": 86
     },
     {
       "id": "audi",
-      "count": 83
+      "count": 76
     },
     {
-      "id": "opel",
-      "count": 80
-    },
-    {
-      "id": "lexus",
-      "count": 79
-    },
-    {
-      "id": "mazda",
+      "id": "ford",
       "count": 75
     },
     {
-      "id": "haval",
-      "count": 62
+      "id": "hyundai",
+      "count": 70
+    },
+    {
+      "id": "mercedesbenz",
+      "count": 69
+    },
+    {
+      "id": "kia",
+      "count": 67
+    },
+    {
+      "id": "mitsubishi",
+      "count": 64
+    },
+    {
+      "id": "lexus",
+      "count": 59
+    },
+    {
+      "id": "skoda",
+      "count": 55
+    },
+    {
+      "id": "mazda",
+      "count": 52
+    },
+    {
+      "id": "renault",
+      "count": 47
+    },
+    {
+      "id": "opel",
+      "count": 44
+    },
+    {
+      "id": "chevrolet",
+      "count": 40
     },
     {
       "id": "honda",
-      "count": 61
-    },
-    {
-      "id": "porsche",
-      "count": 60
-    },
-    {
-      "id": "chery",
-      "count": 57
-    },
-    {
-      "id": "changan",
-      "count": 51
-    },
-    {
-      "id": "geely",
-      "count": 46
-    },
-    {
-      "id": "landrover",
-      "count": 41
-    },
-    {
-      "id": "peugeot",
       "count": 36
     },
     {
+      "id": "porsche",
+      "count": 34
+    },
+    {
       "id": "subaru",
-      "count": 35
+      "count": 31
+    },
+    {
+      "id": "peugeot",
+      "count": 30
+    },
+    {
+      "id": "landrover",
+      "count": 29
     },
     {
       "id": "suzuki",
-      "count": 33
+      "count": 27
     },
     {
-      "id": "citroen",
-      "count": 25
-    },
-    {
-      "id": "tenet",
-      "count": 23
-    },
-    {
-      "id": "volvo",
+      "id": "chery",
       "count": 22
     },
     {
-      "id": "daewoo",
-      "count": 21
+      "id": "volvo",
+      "count": 19
     },
     {
       "id": "infiniti",
-      "count": 20
+      "count": 16
     },
     {
-      "id": "exeed",
-      "count": 17
+      "id": "citroen",
+      "count": 16
     },
     {
-      "id": "tank",
+      "id": "haval",
       "count": 16
     },
     {
       "id": "ssangyong",
-      "count": 13
+      "count": 11
     },
     {
       "id": "cadillac",
-      "count": 11
-    },
-    {
-      "id": "jaguar",
-      "count": 11
-    },
-    {
-      "id": "lifan",
-      "count": 11
-    },
-    {
-      "id": "datsun",
-      "count": 11
-    },
-    {
-      "id": "omoda",
       "count": 10
     },
     {
-      "id": "jac",
+      "id": "geely",
+      "count": 10
+    },
+    {
+      "id": "exeed",
+      "count": 9
+    },
+    {
+      "id": "daewoo",
       "count": 8
-    },
-    {
-      "id": "zeekr",
-      "count": 8
-    },
-    {
-      "id": "hongqi",
-      "count": 8
-    },
-    {
-      "id": "daihatsu",
-      "count": 7
-    },
-    {
-      "id": "jeep",
-      "count": 7
-    },
-    {
-      "id": "tesla",
-      "count": 7
-    },
-    {
-      "id": "sollers",
-      "count": 7
-    },
-    {
-      "id": "belgee",
-      "count": 6
-    },
-    {
-      "id": "tenetplus",
-      "count": 6
-    },
-    {
-      "id": "gac",
-      "count": 6
-    },
-    {
-      "id": "seat",
-      "count": 5
-    },
-    {
-      "id": "greatwall",
-      "count": 5
-    },
-    {
-      "id": "deepal",
-      "count": 5
-    },
-    {
-      "id": "ravon",
-      "count": 5
-    },
-    {
-      "id": "fiat",
-      "count": 4
-    },
-    {
-      "id": "renaultsamsung",
-      "count": 4
-    },
-    {
-      "id": "evolute",
-      "count": 4
     },
     {
       "id": "voyah",
+      "count": 7
+    },
+    {
+      "id": "tank",
+      "count": 7
+    },
+    {
+      "id": "omoda",
+      "count": 6
+    },
+    {
+      "id": "daihatsu",
+      "count": 5
+    },
+    {
+      "id": "jeep",
+      "count": 5
+    },
+    {
+      "id": "jaguar",
+      "count": 5
+    },
+    {
+      "id": "lifan",
+      "count": 5
+    },
+    {
+      "id": "tenetplus",
       "count": 4
     },
     {
-      "id": "solaris",
+      "id": "greatwall",
+      "count": 4
+    },
+    {
+      "id": "deepal",
+      "count": 4
+    },
+    {
+      "id": "changan",
       "count": 4
     },
     {
@@ -244,31 +184,19 @@
       "count": 3
     },
     {
-      "id": "wey",
+      "id": "fiat",
       "count": 3
     },
     {
-      "id": "liautolixiang",
-      "count": 3
-    },
-    {
-      "id": "ram",
-      "count": 3
-    },
-    {
-      "id": "livan",
-      "count": 3
-    },
-    {
-      "id": "xiaomi",
-      "count": 3
-    },
-    {
-      "id": "jetour",
+      "id": "seat",
       "count": 3
     },
     {
       "id": "chrysler",
+      "count": 2
+    },
+    {
+      "id": "belgee",
       "count": 2
     },
     {
@@ -280,15 +208,23 @@
       "count": 2
     },
     {
-      "id": "vortex",
-      "count": 2
-    },
-    {
       "id": "dongfeng",
       "count": 2
     },
     {
-      "id": "volga",
+      "id": "wey",
+      "count": 2
+    },
+    {
+      "id": "jac",
+      "count": 2
+    },
+    {
+      "id": "ram",
+      "count": 2
+    },
+    {
+      "id": "livan",
       "count": 2
     },
     {
@@ -296,24 +232,12 @@
       "count": 2
     },
     {
-      "id": "seres",
+      "id": "zeekr",
       "count": 2
     },
     {
-      "id": "genesis",
+      "id": "gac",
       "count": 2
-    },
-    {
-      "id": "avatr",
-      "count": 2
-    },
-    {
-      "id": "xpeng",
-      "count": 2
-    },
-    {
-      "id": "dacia",
-      "count": 1
     },
     {
       "id": "plymouth",
@@ -328,7 +252,23 @@
       "count": 1
     },
     {
+      "id": "vortex",
+      "count": 1
+    },
+    {
       "id": "kaiyi",
+      "count": 1
+    },
+    {
+      "id": "renaultsamsung",
+      "count": 1
+    },
+    {
+      "id": "liautolixiang",
+      "count": 1
+    },
+    {
+      "id": "volga",
       "count": 1
     },
     {
@@ -336,39 +276,27 @@
       "count": 1
     },
     {
-      "id": "faw",
+      "id": "datsun",
       "count": 1
     },
     {
-      "id": "jaecoo",
+      "id": "xiaomi",
       "count": 1
     },
     {
-      "id": "ora",
+      "id": "tenet",
       "count": 1
     },
     {
-      "id": "buick",
+      "id": "evolute",
       "count": 1
     },
     {
-      "id": "aito",
+      "id": "jetour",
       "count": 1
     },
     {
-      "id": "nordcross",
-      "count": 1
-    },
-    {
-      "id": "foton",
-      "count": 1
-    },
-    {
-      "id": "skywell",
-      "count": 1
-    },
-    {
-      "id": "zotye",
+      "id": "dacia",
       "count": 1
     }
   ]
