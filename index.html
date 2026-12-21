@@ -52,81 +52,21 @@
 
     <div class="resizer" id="resizer-vertical" title="Потяните, чтобы изменить ширину"></div>
 
-    <section class="content" id="content">
-      <div class="asset-head" id="chart-drag-handle">
-        <div class="asset-head-left">
-          <button class="panel-btn" data-collapse="content" title="Свернуть">—</button>
-          <div class="asset-title">
-            <h2 id="asset-name">—</h2>
-            <span class="asset-sub" id="asset-sub">—</span>
-          </div>
-        </div>
-        <div class="asset-controls">
-          <select id="year-select" class="year-select"></select>
-          <div class="period-tabs" id="period-tabs">
-            <button data-p="90">3M</button>
-            <button data-p="180" class="active">6M</button>
-            <button data-p="365">1Y</button>
-            <button data-p="0">ALL</button>
-          </div>
+    <div class="charts-area" id="charts-area">
+      <div class="charts-empty" id="charts-empty">
+        <div class="charts-empty-inner">
+          <div class="charts-empty-icon">📈</div>
+          <div class="charts-empty-title">Кликните модель слева</div>
+          <div class="charts-empty-sub">Можно открыть несколько графиков одновременно</div>
         </div>
       </div>
-
-      <div class="metrics">
-        <div class="metric">
-          <div class="metric-label">
-            <span class="pro-only">MIN_AVG</span>
-            <span class="simple-only">Самая дешёвая</span>
-          </div>
-          <div class="metric-value" id="m-min">—</div>
-          <div class="metric-delta" id="m-min-d">—</div>
-        </div>
-        <div class="metric">
-          <div class="metric-label">
-            <span class="pro-only">MAX_AVG</span>
-            <span class="simple-only">Самая дорогая</span>
-          </div>
-          <div class="metric-value" id="m-max">—</div>
-          <div class="metric-delta" id="m-max-d">—</div>
-        </div>
-        <div class="metric pro-only-metric">
-          <div class="metric-label">SPREAD</div>
-          <div class="metric-value" id="m-spread">—</div>
-          <div class="metric-delta muted" id="m-spread-p">—</div>
-        </div>
-        <div class="metric pro-only-metric">
-          <div class="metric-label">Δ ЗА ПЕРИОД</div>
-          <div class="metric-value" id="m-period">—</div>
-          <div class="metric-delta muted" id="m-period-rng">—</div>
-        </div>
-      </div>
-
-      <div class="chart-panel">
-        <div class="chart-toolbar">
-          <span class="legend"><i class="sw min"></i><span class="pro-only">min_avg</span><span class="simple-only">Мин</span></span>
-          <span class="legend"><i class="sw mid"></i><span class="pro-only">mid_avg</span><span class="simple-only">Середина рынка</span></span>
-          <span class="legend"><i class="sw max"></i><span class="pro-only">max_avg</span><span class="simple-only">Макс</span></span>
-          <span class="chart-hint" id="chart-hint">—</span>
-        </div>
-        <div class="chart-wrap" id="chart-wrap">
-          <canvas id="chart"></canvas>
-          <div class="chart-resizer" id="chart-resizer" title="Потяните, чтобы изменить высоту графика"></div>
-        </div>
-      </div>
-
-      <p class="footnote">
-        <span class="pro-only">min_avg — среднее двух самых дешёвых объявлений, max_avg — двух самых дорогих. Битые и «не на ходу» отфильтрованы. Данные обновляются раз в месяц. Регион: Пермский край.</span>
-        <span class="simple-only">Здесь показано, сколько стоят самые дешёвые и самые дорогие машины выбранной модели в Пермском крае. Битые и «не на ходу» не учитываются.</span>
-      </p>
-    </section>
+    </div>
   </main>
 
   <aside class="news-widget" id="news-widget">
-    <div class="news-head" id="news-drag-handle">
+    <div class="news-head">
       <span class="news-title">📰 Авто-новости</span>
-      <div class="news-head-actions">
-        <button class="news-toggle" id="news-toggle" title="Свернуть">–</button>
-      </div>
+      <button class="news-toggle" id="news-toggle" title="Свернуть">–</button>
     </div>
     <div class="news-body" id="news-body">
       <div class="news-loading">Загрузка…</div>
