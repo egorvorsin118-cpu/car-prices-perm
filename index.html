@@ -18,17 +18,21 @@
       <div class="ticker-track" id="ticker-track"></div>
     </div>
     <div class="top-meta">
-      
+      <button class="top-btn" id="btn-news-full" title="Все новости">📰</button>
+      <a href="catalog.html" class="nav-link">Каталог →</a>
       <span class="live"><span class="dot"></span>LIVE</span>
       <span id="updated">—</span>
     </div>
   </header>
 
-    <main class="layout" id="layout">
+  <main class="layout" id="layout">
     <aside class="sidebar" id="sidebar">
       <div class="panel-head">
         <span>Модели</span>
-        <span class="count" id="count">0</span>
+        <div class="panel-head-actions">
+          <span class="count" id="count">0</span>
+          <button class="panel-btn" data-collapse="sidebar" title="Свернуть">—</button>
+        </div>
       </div>
       <div class="models-search">
         <select id="brand-select" class="brand-select">
@@ -42,7 +46,7 @@
         <button data-sort="delta-desc" class="active">▲ Рост</button>
         <button data-sort="delta-asc">▼ Падение</button>
         <button data-sort="alpha">А–Я</button>
-        <button data-sort="favorites" id="favorites-tab">★ Избранное</button>
+        <button data-sort="favorites" id="favorites-tab">★</button>
       </div>
       <div class="models-list" id="model-list">
         <div class="loading">Загрузка…</div>
@@ -51,21 +55,21 @@
 
     <div class="resizer" id="resizer-vertical" title="Потяните, чтобы изменить ширину"></div>
 
-    <section class="content">
-      <div class="asset-head">
+    <section class="content" id="content">
+      <div class="asset-head" id="chart-drag-handle">
         <div class="asset-title">
           <h2 id="asset-name">—</h2>
           <span class="asset-sub" id="asset-sub">—</span>
         </div>
-        <div style="display:flex; gap:16px; align-items:center;">
-          <select id="year-select" style="background:#1a1f2e; color:#fff; border:1px solid #2f3545; padding:7px 12px; border-radius:6px; font-family:monospace; font-size:13px; outline:none; cursor:pointer;">
-          </select>
+        <div class="asset-controls">
+          <select id="year-select" class="year-select"></select>
           <div class="period-tabs" id="period-tabs">
             <button data-p="90">3M</button>
             <button data-p="180" class="active">6M</button>
             <button data-p="365">1Y</button>
             <button data-p="0">ALL</button>
           </div>
+          <button class="panel-btn" data-collapse="content" title="Свернуть">—</button>
         </div>
       </div>
 
@@ -112,16 +116,29 @@
     </section>
   </main>
 
-  <!-- Виджет новостей -->
   <aside class="news-widget" id="news-widget">
-    <div class="news-head">
+    <div class="news-head" id="news-drag-handle">
       <span class="news-title">📰 Авто-новости</span>
-      <button class="news-toggle" id="news-toggle" title="Свернуть/развернуть">–</button>
+      <div class="news-head-actions">
+        <button class="news-toggle" id="news-toggle" title="Свернуть">–</button>
+      </div>
     </div>
     <div class="news-body" id="news-body">
       <div class="news-loading">Загрузка…</div>
     </div>
   </aside>
+
+  <div class="news-modal" id="news-modal">
+    <div class="news-modal-inner">
+      <div class="news-modal-header">
+        <h2>📰 Авто-новости</h2>
+        <button class="news-modal-close" id="news-modal-close">×</button>
+      </div>
+      <div class="news-modal-body" id="news-modal-body"></div>
+    </div>
+  </div>
+
+  <div class="dock" id="dock"></div>
 
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="app.js"></script>
