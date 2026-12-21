@@ -24,8 +24,8 @@
     </div>
   </header>
 
-  <main class="layout">
-    <aside class="sidebar">
+    <main class="layout" id="layout">
+    <aside class="sidebar" id="sidebar">
       <div class="panel-head">
         <span>Модели</span>
         <span class="count" id="count">0</span>
@@ -42,14 +42,14 @@
         <button data-sort="delta-desc" class="active">▲ Рост</button>
         <button data-sort="delta-asc">▼ Падение</button>
         <button data-sort="alpha">А–Я</button>
-      </div>
-      <div class="models-head">
-        <span>Актив</span><span>Мин</span><span>Макс</span><span>Δ%</span>
+        <button data-sort="favorites" id="favorites-tab">★ Избранное</button>
       </div>
       <div class="models-list" id="model-list">
         <div class="loading">Загрузка…</div>
       </div>
     </aside>
+
+    <div class="resizer" id="resizer-vertical" title="Потяните, чтобы изменить ширину"></div>
 
     <section class="content">
       <div class="asset-head">
@@ -99,8 +99,9 @@
           <span class="legend"><i class="sw max"></i>max_avg</span>
           <span class="chart-hint" id="chart-hint">—</span>
         </div>
-        <div class="chart-wrap">
+        <div class="chart-wrap" id="chart-wrap">
           <canvas id="chart"></canvas>
+          <div class="chart-resizer" id="chart-resizer" title="Потяните, чтобы изменить высоту графика"></div>
         </div>
       </div>
 
@@ -110,6 +111,17 @@
       </p>
     </section>
   </main>
+
+  <!-- Виджет новостей -->
+  <aside class="news-widget" id="news-widget">
+    <div class="news-head">
+      <span class="news-title">📰 Авто-новости</span>
+      <button class="news-toggle" id="news-toggle" title="Свернуть/развернуть">–</button>
+    </div>
+    <div class="news-body" id="news-body">
+      <div class="news-loading">Загрузка…</div>
+    </div>
+  </aside>
 
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="app.js"></script>
