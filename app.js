@@ -1,18 +1,21 @@
 "use strict";
 
 const state = {
-  data:null, models:[], current:null, selectedYear:null,
-  search:"", brandFilter:"", period:180, chart:null,
-  sortMode:"delta-desc",
-  deltas:{},
+  data: null, models: [],
+  search: "", brandFilter: "",
+  sortMode: "delta-desc",
+  deltas: {},
   favorites: new Set(JSON.parse(localStorage.getItem('favorites') || '[]')),
   news: [],
   mode: localStorage.getItem('mode') || 'pro',
+  openCharts: new Map(), // name → chartData
+  zIndex: 10,
+  current: null,
 };
 
 const $ = (id) => document.getElementById(id);
 const nf = new Intl.NumberFormat("ru-RU");
-const TZ_OFFSET_HOURS = 2; // +2 часа к тому, что показывается
+const TZ_OFFSET_HOURS = 2;
 
 const fmtFull = (p) => p==null||!isFinite(p) ? "—" : nf.format(Math.round(p))+" ₽";
 function fmtCompact(p){
@@ -30,7 +33,6 @@ function deltaClass(x){
   if(x==null||!isFinite(x)||Math.abs(x)<0.005) return "flat";
   return x>0?"up":"down";
 }
-// Время +2 часа (Пермь/Екатеринбург)
 function fmtPermDate(date) {
   try {
     const d = new Date(date);
@@ -38,8 +40,7 @@ function fmtPermDate(date) {
     const d2 = new Date(d.getTime() + TZ_OFFSET_HOURS * 3600 * 1000);
     return d2.toLocaleString("ru-RU", {
       day: "2-digit", month: "2-digit",
-      hour: "2-digit", minute: "2-digit",
-      timeZone: "UTC"
+      hour: "2-digit", minute: "2-digit", timeZone: "UTC"
     });
   } catch { return date; }
 }
@@ -49,7 +50,6 @@ function sliceByPeriod(history, days){
   const iso = cutoff.toISOString().slice(0,10);
   return history.filter(h=>h.date>=iso);
 }
-
 function getBestYearData(model) {
   if (!model || !model.years) return null;
   let best = null;
@@ -105,12 +105,9 @@ function applyMode(mode) {
   const btn = $('mode-toggle');
   if (btn) btn.textContent = mode === 'simple' ? '👤 Простой' : '👤 Профи';
   localStorage.setItem('mode', mode);
-  if (state.current) {
-    const m = state.models.find(x => x.name === state.current);
-    if (m) {
-      let h = (m.years && state.selectedYear && m.years[state.selectedYear]) || [];
-      renderChart(sliceByPeriod(h, state.period));
-    }
+  // Перерисовать все открытые окна
+  for (const [, cd] of state.openCharts) {
+    renderChartWindow(cd);
   }
 }
 function initModeToggle() {
@@ -162,10 +159,6 @@ function populateBrandSelect() {
   brandSel.addEventListener("change", (e) => {
     state.brandFilter = e.target.value;
     renderModelList();
-    const first = $("model-list").querySelector(".model-row");
-    if (first && first.dataset.name && first.dataset.name !== state.current) {
-      selectModel(first.dataset.name);
-    }
   });
 }
 
@@ -189,8 +182,6 @@ async function load(){
   }
 
   $("updated").textContent = fmtPermDate(state.data.generated_at);
-  const countEl = $("count");
-  if (countEl) countEl.textContent = state.models.length;
 
   populateBrandSelect();
   updateFavoritesTab();
@@ -210,21 +201,6 @@ async function load(){
       btn.classList.add("active");
       state.sortMode = btn.dataset.sort;
       renderModelList();
-    });
-  });
-
-  const firstWithData = state.models.find(m => getBestYearData(m));
-  if (firstWithData) selectModel(firstWithData.name);
-  else {
-    $("model-list").innerHTML = `<div class="loading">В data.json нет моделей с данными</div>`;
-  }
-
-  document.querySelectorAll("#period-tabs button").forEach(btn=>{
-    btn.addEventListener("click",()=>{
-      document.querySelectorAll("#period-tabs button").forEach(b=>b.classList.remove("active"));
-      btn.classList.add("active");
-      state.period = parseInt(btn.dataset.p,10);
-      renderAsset();
     });
   });
 
@@ -265,9 +241,6 @@ function renderModelList(){
   if (state.sortMode === "favorites") {
     models = models.filter(m => state.favorites.has(m.name));
   }
-
-  const countEl = $("count");
-  if (countEl) countEl.textContent = models.length;
 
   if (!models.length) {
     list.innerHTML = `<div class="loading">${state.sortMode === 'favorites' ? 'Нет избранных моделей' : 'Ничего не найдено'}</div>`;
@@ -319,121 +292,295 @@ function renderModelList(){
       <div class="spark">${best ? sparkline(best.history.slice(-30), sparkColor) : ""}</div>
     `;
     row.querySelector(".star").addEventListener("click", (e) => toggleFavorite(m.name, e));
-    row.addEventListener("click", () => selectModel(m.name, true));
+    row.addEventListener("click", () => selectModel(m.name));
     list.appendChild(row);
   });
 }
 
-/* ============ МОДЕЛЬ ============ */
-function selectModel(name, fromUser = false){
+/* ============ ВЫБОР МОДЕЛИ → ОТКРЫТЬ ОКНО ============ */
+function selectModel(name) {
   state.current = name;
-  document.querySelectorAll(".model-row").forEach(r=>{
-    r.classList.toggle("active", r.dataset.name===name);
+  document.querySelectorAll(".model-row").forEach(r => {
+    r.classList.toggle("active", r.dataset.name === name);
   });
+  openChartWindow(name);
+}
 
-  const model = state.models.find(m => m.name === name);
-  const yearSelect = $("year-select");
-  if (yearSelect) {
-    yearSelect.innerHTML = "";
-    if (model && model.years) {
-      const years = Object.keys(model.years).sort((a, b) => b - a);
-      years.forEach(y => {
-        const opt = document.createElement("option");
-        opt.value = y;
-        opt.textContent = y + " год";
-        yearSelect.appendChild(opt);
-      });
-      const best = getBestYearData(model);
-      state.selectedYear = best ? best.year : (years[0] || null);
-      yearSelect.value = state.selectedYear || "";
-    } else {
-      state.selectedYear = null;
-    }
-    yearSelect.onchange = () => {
-      state.selectedYear = yearSelect.value;
-      renderAsset();
-    };
+/* ============ ОКНА ГРАФИКОВ ============ */
+function openChartWindow(name) {
+  if (state.openCharts.has(name)) {
+    focusChartWindow(name);
+    return;
   }
+  const model = state.models.find(m => m.name === name);
+  if (!model) return;
 
-  if (fromUser && dockedPanels.has('content')) {
-    expandPanel('content');
-    setTimeout(() => {
-      renderAsset();
-      if (state.chart) state.chart.resize();
-    }, 460);
-  } else {
-    renderAsset();
+  const area = $('charts-area');
+  const areaRect = area.getBoundingClientRect();
+  const W = Math.min(620, areaRect.width - 40);
+  const H = Math.min(420, areaRect.height - 40);
+
+  // Каскадом
+  const count = state.openCharts.size;
+  const maxX = Math.max(0, areaRect.width - W - 20);
+  const maxY = Math.max(0, areaRect.height - H - 20);
+  const offset = (count % 6) * 32;
+  const left = Math.min(20 + offset, maxX);
+  const top = Math.min(20 + offset, maxY);
+
+  const el = createChartWindowEl(model);
+  el.style.left = left + 'px';
+  el.style.top = top + 'px';
+  el.style.width = W + 'px';
+  el.style.height = H + 'px';
+  state.zIndex++;
+  el.style.zIndex = state.zIndex;
+  area.appendChild(el);
+
+  // Скрыть "кликните модель"
+  $('charts-empty')?.classList.add('hidden');
+
+  const best = getBestYearData(model);
+  const year = best ? best.year : null;
+  const period = 180;
+
+  const cd = {
+    el,
+    model,
+    year,
+    period,
+    chart: null,
+    els: {
+      title: el.querySelector('.win-title'),
+      yearSelect: el.querySelector('[data-year-select]'),
+      periodTabs: el.querySelectorAll('[data-period-tabs] button'),
+      mMin: el.querySelector('[data-metric="min"]'),
+      mMax: el.querySelector('[data-metric="max"]'),
+      mMinD: el.querySelector('[data-metric="min-d"]'),
+      mMaxD: el.querySelector('[data-metric="max-d"]'),
+      mSpread: el.querySelector('[data-metric="spread"]'),
+      mSpreadP: el.querySelector('[data-metric="spread-p"]'),
+      mPeriod: el.querySelector('[data-metric="period"]'),
+      mPeriodRng: el.querySelector('[data-metric="period-rng"]'),
+      canvas: el.querySelector('canvas'),
+    },
+  };
+  state.openCharts.set(name, cd);
+
+  initChartWindowDrag(el);
+  initChartWindowResize(el);
+  bindChartWindowControls(cd);
+
+  populateWindowYearSelect(cd);
+  renderChartWindow(cd);
+
+  // Подсветка активного окна
+  el.addEventListener('mousedown', () => {
+    state.zIndex++;
+    el.style.zIndex = state.zIndex;
+    document.querySelectorAll('.chart-window').forEach(w => w.classList.remove('active'));
+    el.classList.add('active');
+    state.current = name;
+    document.querySelectorAll(".model-row").forEach(r => {
+      r.classList.toggle("active", r.dataset.name === name);
+    });
+  });
+  el.classList.add('active');
+  document.querySelectorAll('.chart-window').forEach(w => w.classList.remove('active'));
+  el.classList.add('active');
+}
+
+function focusChartWindow(name) {
+  const cd = state.openCharts.get(name);
+  if (!cd) return;
+  state.zIndex++;
+  cd.el.style.zIndex = state.zIndex;
+  document.querySelectorAll('.chart-window').forEach(w => w.classList.remove('active'));
+  cd.el.classList.add('active');
+  state.current = name;
+  document.querySelectorAll(".model-row").forEach(r => {
+    r.classList.toggle("active", r.dataset.name === name);
+  });
+}
+
+function closeChartWindow(name) {
+  const cd = state.openCharts.get(name);
+  if (!cd) return;
+  if (cd.chart) cd.chart.destroy();
+  cd.el.remove();
+  state.openCharts.delete(name);
+  if (state.openCharts.size === 0) {
+    $('charts-empty')?.classList.remove('hidden');
   }
 }
 
-function renderAsset(){
-  const model = state.models.find(m=>m.name===state.current);
-  if(!model){
-    $("asset-name").textContent = "—";
-    $("asset-sub").textContent = "—";
-    return;
+function createChartWindowEl(model) {
+  const el = document.createElement('div');
+  el.className = 'chart-window';
+  el.dataset.model = model.name;
+  el.innerHTML = `
+    <div class="chart-window-header" data-drag-handle>
+      <span class="win-title">${escapeHtml(model.name)}</span>
+      <div class="win-controls">
+        <select class="year-select" data-year-select></select>
+        <div class="period-tabs" data-period-tabs>
+          <button data-p="90">3M</button>
+          <button data-p="180" class="active">6M</button>
+          <button data-p="365">1Y</button>
+          <button data-p="0">ALL</button>
+        </div>
+        <button class="win-btn win-close" data-close-win title="Закрыть">×</button>
+      </div>
+    </div>
+    <div class="chart-window-body">
+      <div class="win-metrics">
+        <div class="metric">
+          <div class="metric-label">
+            <span class="pro-only">MIN_AVG</span>
+            <span class="simple-only">Самая дешёвая</span>
+          </div>
+          <div class="metric-value" data-metric="min">—</div>
+          <div class="metric-delta" data-metric="min-d">—</div>
+        </div>
+        <div class="metric">
+          <div class="metric-label">
+            <span class="pro-only">MAX_AVG</span>
+            <span class="simple-only">Самая дорогая</span>
+          </div>
+          <div class="metric-value" data-metric="max">—</div>
+          <div class="metric-delta" data-metric="max-d">—</div>
+        </div>
+        <div class="metric pro-only-metric">
+          <div class="metric-label">SPREAD</div>
+          <div class="metric-value" data-metric="spread">—</div>
+          <div class="metric-delta muted" data-metric="spread-p">—</div>
+        </div>
+        <div class="metric pro-only-metric">
+          <div class="metric-label">Δ ЗА ПЕРИОД</div>
+          <div class="metric-value" data-metric="period">—</div>
+          <div class="metric-delta muted" data-metric="period-rng">—</div>
+        </div>
+      </div>
+      <div class="chart-wrap">
+        <canvas></canvas>
+      </div>
+    </div>
+    <div class="resize-handle resize-handle-n" data-resize="n"></div>
+    <div class="resize-handle resize-handle-s" data-resize="s"></div>
+    <div class="resize-handle resize-handle-e" data-resize="e"></div>
+    <div class="resize-handle resize-handle-w" data-resize="w"></div>
+    <div class="resize-handle resize-handle-nw" data-resize="nw"></div>
+    <div class="resize-handle resize-handle-ne" data-resize="ne"></div>
+    <div class="resize-handle resize-handle-sw" data-resize="sw"></div>
+    <div class="resize-handle resize-handle-se" data-resize="se"></div>
+  `;
+  return el;
+}
+
+function populateWindowYearSelect(cd) {
+  const sel = cd.els.yearSelect;
+  if (!sel) return;
+  sel.innerHTML = '';
+  if (cd.model.years) {
+    Object.keys(cd.model.years).sort((a,b) => b - a).forEach(y => {
+      const opt = document.createElement('option');
+      opt.value = y;
+      opt.textContent = y + ' год';
+      sel.appendChild(opt);
+    });
+    sel.value = cd.year || '';
   }
+  sel.onchange = () => {
+    cd.year = sel.value;
+    renderChartWindow(cd);
+  };
+}
+
+function bindChartWindowControls(cd) {
+  // Period tabs
+  cd.els.periodTabs.forEach(btn => {
+    btn.addEventListener('click', () => {
+      cd.els.periodTabs.forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      cd.period = parseInt(btn.dataset.p, 10);
+      renderChartWindow(cd);
+    });
+  });
+  // Close
+  const closeBtn = cd.el.querySelector('[data-close-win]');
+  if (closeBtn) {
+    closeBtn.addEventListener('click', () => closeChartWindow(cd.model.name));
+  }
+}
+
+function renderChartWindow(cd) {
+  const model = cd.model;
   let history = [];
-  if (model.years && state.selectedYear && model.years[state.selectedYear]) {
-    history = model.years[state.selectedYear];
+  if (model.years && cd.year && model.years[cd.year]) {
+    history = model.years[cd.year];
   } else {
     const best = getBestYearData(model);
     if (best) history = best.history;
   }
-  const filteredHistory = sliceByPeriod(history, state.period);
-  const last = filteredHistory[filteredHistory.length-1];
-  const yearDelta = getYearDelta(filteredHistory);
+  const filtered = sliceByPeriod(history, cd.period);
+  renderChartMetrics(cd, filtered);
+  renderChartDraw(cd, filtered);
+}
 
-  $("asset-name").textContent = model.name;
-  $("asset-sub").textContent = `MARKET · ${last?.date || "—"} · Пермский край`;
+function renderChartMetrics(cd, history) {
+  const last = history[history.length - 1];
+  const yearDelta = getYearDelta(history);
 
-  if(last){
-    $("m-min").textContent = fmtFull(last.min_avg);
-    $("m-max").textContent = fmtFull(last.max_avg);
+  if (last) {
+    cd.els.mMin.textContent = fmtFull(last.min_avg);
+    cd.els.mMax.textContent = fmtFull(last.max_avg);
     const dcls = yearDelta ? deltaClass(yearDelta.pct) : "flat";
-    const arrow = yearDelta && Math.abs(yearDelta.pct)>=0.005 ? (yearDelta.pct>0?"▲ ":"▼ ") : "";
+    const arrow = yearDelta && Math.abs(yearDelta.pct) >= 0.005 ? (yearDelta.pct > 0 ? "▲ " : "▼ ") : "";
     const label = yearDelta
       ? `${arrow}${fmtPct(yearDelta.pct)} (${yearDelta.from} → ${yearDelta.to})`
       : "мало данных";
-    $("m-min-d").textContent = label;
-    $("m-min-d").className = "metric-delta " + dcls;
-    $("m-max-d").textContent = label;
-    $("m-max-d").className = "metric-delta " + dcls;
+    cd.els.mMinD.textContent = label;
+    cd.els.mMinD.className = "metric-delta " + dcls;
+    cd.els.mMaxD.textContent = label;
+    cd.els.mMaxD.className = "metric-delta " + dcls;
 
     const spread = last.max_avg - last.min_avg;
-    $("m-spread").textContent = fmtFull(spread);
-    $("m-spread-p").textContent = last.min_avg ? ((spread/last.min_avg)*100).toFixed(1)+"% от MIN" : "—";
+    cd.els.mSpread.textContent = fmtFull(spread);
+    cd.els.mSpreadP.textContent = last.min_avg ? ((spread / last.min_avg) * 100).toFixed(1) + "% от MIN" : "—";
 
-    const mins = filteredHistory.map(h=>h.min_avg);
-    const maxs = filteredHistory.map(h=>h.max_avg);
-    $("m-period").textContent = yearDelta ? fmtPct(yearDelta.pct) : "—";
-    $("m-period").style.color = yearDelta ? (yearDelta.pct>0?"var(--up)":yearDelta.pct<0?"var(--down)":"var(--text)") : "var(--text)";
-    $("m-period-rng").textContent = `${fmtCompact(Math.min(...mins))} – ${fmtCompact(Math.max(...maxs))}`;
-    $("chart-hint").textContent = `${filteredHistory.length} точек`;
+    const mins = history.map(h => h.min_avg);
+    const maxs = history.map(h => h.max_avg);
+    cd.els.mPeriod.textContent = yearDelta ? fmtPct(yearDelta.pct) : "—";
+    cd.els.mPeriod.style.color = yearDelta ? (yearDelta.pct > 0 ? "var(--up)" : yearDelta.pct < 0 ? "var(--down)" : "var(--text)") : "var(--text)";
+    cd.els.mPeriodRng.textContent = `${fmtCompact(Math.min(...mins))} – ${fmtCompact(Math.max(...maxs))}`;
   } else {
-    ["m-min","m-max","m-spread","m-period"].forEach(id=>$(id).textContent="—");
-    ["m-min-d","m-max-d","m-spread-p","m-period-rng"].forEach(id=>{
-      $(id).textContent="—"; $(id).className="metric-delta muted";
-    });
-    $("chart-hint").textContent = "Нет данных";
+    cd.els.mMin.textContent = "—";
+    cd.els.mMax.textContent = "—";
+    cd.els.mSpread.textContent = "—";
+    cd.els.mPeriod.textContent = "—";
+    cd.els.mMinD.textContent = "—";
+    cd.els.mMaxD.textContent = "—";
+    cd.els.mSpreadP.textContent = "—";
+    cd.els.mPeriodRng.textContent = "—";
   }
-  renderChart(filteredHistory);
 }
 
-function renderChart(history){
-  const ctx = $("chart").getContext("2d");
-  if(state.chart) state.chart.destroy();
-  const labels = history.map(h=>h.date);
-  const mins = history.map(h=>h.min_avg);
-  const maxs = history.map(h=>h.max_avg);
+function renderChartDraw(cd, history) {
+  const canvas = cd.els.canvas;
+  const ctx = canvas.getContext('2d');
+  if (cd.chart) cd.chart.destroy();
+
+  const labels = history.map(h => h.date);
+  const mins = history.map(h => h.min_avg);
+  const maxs = history.map(h => h.max_avg);
   const mids = history.map(h => Math.round((h.min_avg + h.max_avg) / 2));
 
-  const gMin = ctx.createLinearGradient(0,0,0,400);
-  gMin.addColorStop(0,"rgba(14,203,129,0.20)");
-  gMin.addColorStop(1,"rgba(14,203,129,0)");
-  const gMax = ctx.createLinearGradient(0,0,0,400);
-  gMax.addColorStop(0,"rgba(246,70,93,0.20)");
-  gMax.addColorStop(1,"rgba(246,70,93,0)");
+  const gMin = ctx.createLinearGradient(0, 0, 0, 400);
+  gMin.addColorStop(0, "rgba(14,203,129,0.20)");
+  gMin.addColorStop(1, "rgba(14,203,129,0)");
+  const gMax = ctx.createLinearGradient(0, 0, 0, 400);
+  gMax.addColorStop(0, "rgba(246,70,93,0.20)");
+  gMax.addColorStop(1, "rgba(246,70,93,0)");
 
   const datasets = [
     { label:"min_avg", data:mins, borderColor:"#0ecb81", backgroundColor:gMin,
@@ -447,37 +594,147 @@ function renderChart(history){
       pointHoverBackgroundColor:"#f3ba2f", pointHoverBorderColor:"#0b0e11", borderWidth:1.5 },
   ];
 
-  state.chart = new Chart(ctx,{
-    type:"line",
-    data:{ labels, datasets },
-    options:{
-      responsive:true, maintainAspectRatio:false, animation:{duration:300},
-      interaction:{mode:"index", intersect:false},
-      plugins:{
-        legend:{display:false},
-        tooltip:{
-          backgroundColor:"#1a1f2e", borderColor:"#2f3545", borderWidth:1,
-          titleColor:"#d1d4dc", bodyColor:"#d1d4dc",
-          titleFont:{family:"JetBrains Mono, monospace", size:11},
-          bodyFont:{family:"JetBrains Mono, monospace", size:12},
-          padding:10, displayColors:true,
-          callbacks:{ label:(c)=>{
-            const simple = state.mode === 'simple';
-            let lbl = c.dataset.label;
-            if (simple) {
-              lbl = lbl === 'min_avg' ? 'Мин' : lbl === 'max_avg' ? 'Макс' : 'Середина рынка';
+  cd.chart = new Chart(ctx, {
+    type: "line",
+    data: { labels, datasets },
+    options: {
+      responsive: true, maintainAspectRatio: false, animation: { duration: 250 },
+      interaction: { mode: "index", intersect: false },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: "#1a1f2e", borderColor: "#2f3545", borderWidth: 1,
+          titleColor: "#d1d4dc", bodyColor: "#d1d4dc",
+          titleFont: { family: "JetBrains Mono, monospace", size: 11 },
+          bodyFont: { family: "JetBrains Mono, monospace", size: 12 },
+          padding: 10, displayColors: true,
+          callbacks: {
+            label: (c) => {
+              const simple = state.mode === 'simple';
+              let lbl = c.dataset.label;
+              if (simple) {
+                lbl = lbl === 'min_avg' ? 'Мин' : lbl === 'max_avg' ? 'Макс' : 'Середина рынка';
+              }
+              return ` ${lbl}: ${fmtFull(c.parsed.y)}`;
             }
-            return ` ${lbl}: ${fmtFull(c.parsed.y)}`;
-          } }
+          }
         }
       },
-      scales:{
-        x:{ grid:{color:"rgba(35,40,56,0.6)", drawBorder:false},
-            ticks:{color:"#787b86", font:{family:"JetBrains Mono, monospace", size:10.5}, maxRotation:0, autoSkipPadding:20} },
-        y:{ position:"right", grid:{color:"rgba(35,40,56,0.6)", drawBorder:false},
-            ticks:{color:"#787b86", font:{family:"JetBrains Mono, monospace", size:10.5}, callback:(v)=>fmtCompact(v)} }
+      scales: {
+        x: {
+          grid: { color: "rgba(35,40,56,0.6)", drawBorder: false },
+          ticks: { color: "#787b86", font: { family: "JetBrains Mono, monospace", size: 10.5 }, maxRotation: 0, autoSkipPadding: 20 }
+        },
+        y: {
+          position: "right",
+          grid: { color: "rgba(35,40,56,0.6)", drawBorder: false },
+          ticks: { color: "#787b86", font: { family: "JetBrains Mono, monospace", size: 10.5 }, callback: (v) => fmtCompact(v) }
+        }
       }
     }
+  });
+}
+
+/* ============ DRAG ОКНА === */
+function initChartWindowDrag(el) {
+  const handle = el.querySelector('[data-drag-handle]');
+  if (!handle) return;
+  let dragging = false, sx = 0, sy = 0, ox = 0, oy = 0;
+
+  handle.addEventListener('mousedown', (e) => {
+    if (e.target.closest('button, select, .period-tabs')) return;
+    dragging = true;
+    sx = e.clientX; sy = e.clientY;
+    ox = parseFloat(el.style.left) || 0;
+    oy = parseFloat(el.style.top) || 0;
+    document.body.style.userSelect = 'none';
+    e.preventDefault();
+  });
+
+  document.addEventListener('mousemove', (e) => {
+    if (!dragging) return;
+    const area = $('charts-area');
+    const areaRect = area.getBoundingClientRect();
+    const winW = el.offsetWidth;
+    const winH = el.offsetHeight;
+    let nx = ox + (e.clientX - sx);
+    let ny = oy + (e.clientY - sy);
+    nx = Math.max(0, Math.min(areaRect.width - winW, nx));
+    ny = Math.max(0, Math.min(areaRect.height - winH, ny));
+    el.style.left = nx + 'px';
+    el.style.top = ny + 'px';
+  });
+
+  document.addEventListener('mouseup', () => {
+    if (!dragging) return;
+    dragging = false;
+    document.body.style.userSelect = '';
+  });
+}
+
+/* ============ RESIZE ОКНА (8 ручек) ============ */
+function initChartWindowResize(el) {
+  el.querySelectorAll('[data-resize]').forEach(handle => {
+    const dir = handle.dataset.resize;
+    let resizing = false, sx = 0, sy = 0, ox = 0, oy = 0, ow = 0, oh = 0;
+
+    handle.addEventListener('mousedown', (e) => {
+      resizing = true;
+      sx = e.clientX; sy = e.clientY;
+      ox = parseFloat(el.style.left) || 0;
+      oy = parseFloat(el.style.top) || 0;
+      ow = el.offsetWidth;
+      oh = el.offsetHeight;
+      document.body.style.userSelect = 'none';
+      e.preventDefault();
+      e.stopPropagation();
+    });
+
+    document.addEventListener('mousemove', (e) => {
+      if (!resizing) return;
+      const dx = e.clientX - sx;
+      const dy = e.clientY - sy;
+      const MIN_W = 380, MIN_H = 260;
+      const area = $('charts-area');
+      const areaRect = area.getBoundingClientRect();
+
+      let nx = ox, ny = oy, nw = ow, nh = oh;
+
+      if (dir.includes('e')) {
+        nw = Math.max(MIN_W, ow + dx);
+        if (nx + nw > areaRect.width) nw = areaRect.width - nx;
+      }
+      if (dir.includes('w')) {
+        const maxDeltaW = ow - MIN_W;
+        const deltaW = Math.min(maxDeltaW, Math.max(-ox, dx));
+        nx = ox + deltaW;
+        nw = ow - deltaW;
+      }
+      if (dir.includes('s')) {
+        nh = Math.max(MIN_H, oh + dy);
+        if (ny + nh > areaRect.height) nh = areaRect.height - ny;
+      }
+      if (dir.includes('n')) {
+        const maxDeltaH = oh - MIN_H;
+        const deltaH = Math.min(maxDeltaH, Math.max(-oy, dy));
+        ny = oy + deltaH;
+        nh = oh - deltaH;
+      }
+
+      el.style.left = nx + 'px';
+      el.style.top = ny + 'px';
+      el.style.width = nw + 'px';
+      el.style.height = nh + 'px';
+
+      const cd = state.openCharts.get(el.dataset.model);
+      if (cd && cd.chart) cd.chart.resize();
+    });
+
+    document.addEventListener('mouseup', () => {
+      if (!resizing) return;
+      resizing = false;
+      document.body.style.userSelect = '';
+    });
   });
 }
 
@@ -538,7 +795,7 @@ function showPriceChangesModal() {
   document.querySelectorAll('.change-item').forEach(el => {
     el.addEventListener('click', () => {
       const name = el.dataset.name;
-      if (name) { close(); selectModel(name, true); }
+      if (name) { close(); selectModel(name); }
     });
   });
 }
@@ -586,14 +843,33 @@ function escapeHtml(s){
   ));
 }
 
-/* ============ ДОК (только Модели и График) ============ */
+function initNewsToggle() {
+  const widget = $('news-widget');
+  const toggle = $('news-toggle');
+  if (!widget || !toggle) return;
+  if (localStorage.getItem('news-collapsed') === '1') {
+    widget.classList.add('collapsed');
+    toggle.textContent = '+';
+  } else {
+    toggle.textContent = '–';
+  }
+  toggle.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const isCollapsed = widget.classList.toggle('collapsed');
+    toggle.textContent = isCollapsed ? '+' : '–';
+    localStorage.setItem('news-collapsed', isCollapsed ? '1' : '0');
+  });
+}
+
+/* ============ ДОК (только Модели) ============ */
 const dockedPanels = new Set(JSON.parse(localStorage.getItem('docked-panels') || '[]'));
+// Старые id content/news-widget — убираем
+dockedPanels.delete('content');
+dockedPanels.delete('news-widget');
+
 const PANEL_LABELS = {
   sidebar: { icon: '📊', name: 'Модели' },
-  content: { icon: '📈', name: 'График' },
 };
-// Новости в доке больше не участвуют — убираем из сохранённого состояния
-dockedPanels.delete('news-widget');
 
 function saveDockedPanels() {
   localStorage.setItem('docked-panels', JSON.stringify([...dockedPanels]));
@@ -603,8 +879,8 @@ function updateDock() {
   if (!dock) return;
   dock.innerHTML = '';
   for (const id of dockedPanels) {
-    if (id === 'news-widget') continue; // новости — никогда в док
-    const info = PANEL_LABELS[id] || { icon: '📄', name: id };
+    const info = PANEL_LABELS[id];
+    if (!info) continue;
     const btn = document.createElement('button');
     btn.className = 'dock-btn';
     btn.dataset.target = id;
@@ -613,8 +889,6 @@ function updateDock() {
     dock.appendChild(btn);
   }
   dock.style.display = dockedPanels.size > 0 ? 'flex' : 'none';
-  // Центрирование больше не нужно — dock всегда справа сверху
-  dock.classList.remove('centered');
 }
 function collapsePanel(panelId) {
   const panel = document.getElementById(panelId);
@@ -627,8 +901,12 @@ function collapsePanel(panelId) {
     saveDockedPanels();
     updateDock();
     if (panelId === 'sidebar') document.body.classList.add('no-sidebar');
-    if (panelId === 'content') document.body.classList.add('no-content');
-    if (state.chart) state.chart.resize();
+    // Пересчитать размеры графиков
+    setTimeout(() => {
+      for (const [, cd] of state.openCharts) {
+        if (cd.chart) cd.chart.resize();
+      }
+    }, 400);
   }, 320);
 }
 function expandPanel(panelId) {
@@ -639,166 +917,25 @@ function expandPanel(panelId) {
   panel.classList.add('expanding');
   setTimeout(() => {
     panel.classList.remove('expanding');
-    if (state.chart) state.chart.resize();
+    for (const [, cd] of state.openCharts) {
+      if (cd.chart) cd.chart.resize();
+    }
   }, 420);
   dockedPanels.delete(panelId);
   saveDockedPanels();
   updateDock();
   if (panelId === 'sidebar') document.body.classList.remove('no-sidebar');
-  if (panelId === 'content') document.body.classList.remove('no-content');
 }
 function restoreDockState() {
   for (const id of dockedPanels) {
-    if (id === 'news-widget') continue;
     const panel = document.getElementById(id);
     if (panel) panel.style.display = 'none';
     if (id === 'sidebar') document.body.classList.add('no-sidebar');
-    if (id === 'content') document.body.classList.add('no-content');
   }
   updateDock();
 }
 
-/* ============ НОВОСТИ: DRAG + СБРОС + COLLAPSED ============ */
-function resetNewsPosition() {
-  const widget = $('news-widget');
-  if (!widget) return;
-  widget.style.left = '';
-  widget.style.top = '';
-  widget.style.right = '';
-  widget.style.bottom = '';
-  localStorage.removeItem('news-position');
-}
-
-function initNewsDrag() {
-  const widget = $('news-widget');
-  const handle = $('news-drag-handle');
-  if (!widget || !handle) return;
-
-  const headActions = handle.querySelector('.news-head-actions');
-  if (headActions && !handle.querySelector('.news-reset')) {
-    const resetBtn = document.createElement('button');
-    resetBtn.className = 'news-reset';
-    resetBtn.title = 'Сбросить позицию';
-    resetBtn.textContent = '↺';
-    resetBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      resetNewsPosition();
-    });
-    headActions.insertBefore(resetBtn, headActions.firstChild);
-  }
-
-  const isMobile = window.matchMedia('(max-width: 640px)').matches;
-  const saved = JSON.parse(localStorage.getItem('news-position') || 'null');
-  if (!isMobile && saved && typeof saved.x === 'number' && typeof saved.y === 'number' && dockedPanels.size > 0) {
-    widget.style.left = saved.x + 'px';
-    widget.style.top = saved.y + 'px';
-    widget.style.right = 'auto';
-    widget.style.bottom = 'auto';
-  } else {
-    resetNewsPosition();
-  }
-
-  // Восстановить состояние свёрнутости
-  const toggle = $('news-toggle');
-  if (toggle) {
-    if (localStorage.getItem('news-collapsed') === '1') {
-      widget.classList.add('collapsed');
-      toggle.textContent = '+';
-    } else {
-      toggle.textContent = '–';
-    }
-    // Кнопка "–"/"+" — сворачивает в компактный вид (не в док)
-    toggle.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const isCollapsed = widget.classList.toggle('collapsed');
-      toggle.textContent = isCollapsed ? '+' : '–';
-      localStorage.setItem('news-collapsed', isCollapsed ? '1' : '0');
-    });
-  }
-
-  if (isMobile) return;
-
-  let dragging = false, startX = 0, startY = 0, origX = 0, origY = 0;
-  handle.addEventListener('mousedown', (e) => {
-    if (e.target.closest('.news-toggle, .news-reset')) return;
-    dragging = true;
-    const rect = widget.getBoundingClientRect();
-    startX = e.clientX;
-    startY = e.clientY;
-    origX = rect.left;
-    origY = rect.top;
-    document.body.style.userSelect = 'none';
-    e.preventDefault();
-  });
-  document.addEventListener('mousemove', (e) => {
-    if (!dragging) return;
-    const newX = Math.max(0, Math.min(window.innerWidth - 100, origX + (e.clientX - startX)));
-    const newY = Math.max(60, Math.min(window.innerHeight - 100, origY + (e.clientY - startY)));
-    widget.style.left = newX + 'px';
-    widget.style.top = newY + 'px';
-    widget.style.right = 'auto';
-    widget.style.bottom = 'auto';
-  });
-  document.addEventListener('mouseup', () => {
-    if (!dragging) return;
-    dragging = false;
-    document.body.style.userSelect = '';
-    const rect = widget.getBoundingClientRect();
-    localStorage.setItem('news-position', JSON.stringify({ x: rect.left, y: rect.top }));
-  });
-}
-
-/* ============ DRAG ГРАФИКА + СЕТКА ============ */
-function initChartDrag() {
-  const isMobile = window.matchMedia('(max-width: 640px)').matches;
-  if (isMobile) return;
-
-  const content = $('content');
-  const handle = $('chart-drag-handle');
-  if (!content || !handle) return;
-
-  const saved = JSON.parse(localStorage.getItem('chart-position') || 'null');
-  if (saved && typeof saved.x === 'number' && typeof saved.y === 'number') {
-    content.style.transform = `translate(${saved.x}px, ${saved.y}px)`;
-  }
-
-  let dragging = false, startX = 0, startY = 0, origX = 0, origY = 0;
-  handle.addEventListener('mousedown', (e) => {
-    if (e.target.closest('button, select')) return;
-    dragging = true;
-    document.body.classList.add('dragging-chart');
-    const s = JSON.parse(localStorage.getItem('chart-position') || '{"x":0,"y":0}');
-    startX = e.clientX;
-    startY = e.clientY;
-    origX = s.x;
-    origY = s.y;
-    document.body.style.userSelect = 'none';
-    e.preventDefault();
-  });
-  document.addEventListener('mousemove', (e) => {
-    if (!dragging) return;
-    let newX = origX + (e.clientX - startX);
-    let newY = origY + (e.clientY - startY);
-    // Прилипание к сетке 50px при зажатом Shift (для центровки)
-    if (e.shiftKey) {
-      newX = Math.round(newX / 50) * 50;
-      newY = Math.round(newY / 50) * 50;
-    }
-    content.style.transform = `translate(${newX}px, ${newY}px)`;
-  });
-  document.addEventListener('mouseup', () => {
-    if (!dragging) return;
-    dragging = false;
-    document.body.classList.remove('dragging-chart');
-    document.body.style.userSelect = '';
-    const m = content.style.transform.match(/translate\(([-\d.]+)px,\s*([-\d.]+)px\)/);
-    if (m) {
-      localStorage.setItem('chart-position', JSON.stringify({ x: parseFloat(m[1]), y: parseFloat(m[2]) }));
-    }
-  });
-}
-
-/* ============ RESIZERS ============ */
+/* ============ RESIZER SIDEBAR ============ */
 function initResizers() {
   const isMobile = window.matchMedia('(max-width: 980px)').matches;
   if (isMobile) return;
@@ -823,7 +960,9 @@ function initResizers() {
     const rect = layout.getBoundingClientRect();
     const newWidth = Math.max(280, Math.min(700, e.clientX - rect.left));
     layout.style.gridTemplateColumns = `${newWidth}px 4px 1fr`;
-    if (state.chart) state.chart.resize();
+    for (const [, cd] of state.openCharts) {
+      if (cd.chart) cd.chart.resize();
+    }
   });
   document.addEventListener("mouseup", () => {
     if (!dragging) return;
@@ -832,35 +971,6 @@ function initResizers() {
     document.body.style.userSelect = "";
     const currentWidth = parseInt(layout.style.gridTemplateColumns, 10) || 440;
     localStorage.setItem("sidebar-width", currentWidth);
-  });
-
-  const chartResizer = $("chart-resizer");
-  const chartWrap = $("chart-wrap");
-  if (!chartResizer || !chartWrap) return;
-  const savedHeight = parseInt(localStorage.getItem("chart-height"), 10);
-  if (savedHeight && savedHeight >= 220 && savedHeight <= 800) {
-    chartWrap.style.height = savedHeight + "px";
-  }
-  let draggingChart = false;
-  chartResizer.addEventListener("mousedown", (e) => {
-    draggingChart = true;
-    document.body.style.cursor = "row-resize";
-    document.body.style.userSelect = "none";
-    e.preventDefault();
-  });
-  document.addEventListener("mousemove", (e) => {
-    if (!draggingChart) return;
-    const rect = chartWrap.getBoundingClientRect();
-    const newHeight = Math.max(220, Math.min(800, e.clientY - rect.top));
-    chartWrap.style.height = newHeight + "px";
-    if (state.chart) state.chart.resize();
-  });
-  document.addEventListener("mouseup", () => {
-    if (!draggingChart) return;
-    draggingChart = false;
-    document.body.style.cursor = "";
-    document.body.style.userSelect = "";
-    localStorage.setItem("chart-height", chartWrap.offsetHeight);
   });
 }
 
@@ -875,6 +985,5 @@ document.querySelectorAll('[data-collapse]').forEach(btn => {
 initModeToggle();
 restoreDockState();
 initResizers();
-initNewsDrag();
-initChartDrag();
+initNewsToggle();
 load();
