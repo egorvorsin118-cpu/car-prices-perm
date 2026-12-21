@@ -1104,3 +1104,92 @@ body.mode-simple .pro-only-legend { display: inline-flex !important; }
   .metrics { grid-template-columns: 1fr !important; }
   .models-list { grid-template-columns: 1fr !important; }
 }
+/* ==========================================
+   ПРАВКИ 21.12 — финальные (v2)
+   ========================================== */
+
+/* === Убрать счётчик моделей === */
+.panel-head .count { display: none !important; }
+
+/* === Dock ВСЕГДА справа сверху (без центрирования) === */
+.dock,
+.dock.centered {
+  position: fixed !important;
+  top: 62px !important;
+  right: 20px !important;
+  left: auto !important;
+  bottom: auto !important;
+  transform: none !important;
+  display: none;
+  flex-direction: row !important;
+  gap: 8px;
+  z-index: 100;
+}
+.dock.centered .dock-btn {
+  padding: 8px 14px;
+  font-size: 12px;
+  border-color: var(--border);
+}
+.dock.centered .dock-icon { font-size: 14px; }
+
+/* === Рамка вокруг графика (content) === */
+.content {
+  border: 1px dashed rgba(74, 78, 90, 0.35);
+  border-radius: 10px;
+  transition: border-color .15s ease;
+}
+.content:hover { border-color: rgba(74, 78, 90, 0.6); }
+
+/* === Сетка при перетаскивании графика === */
+body.dragging-chart .content {
+  border-color: var(--accent);
+  border-style: solid;
+  box-shadow: 0 0 0 1px rgba(41, 98, 255, 0.3),
+              0 12px 40px rgba(0, 0, 0, 0.6);
+}
+body.dragging-chart::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image:
+    linear-gradient(to right, rgba(41, 98, 255, 0.09) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(41, 98, 255, 0.09) 1px, transparent 1px),
+    linear-gradient(to right, rgba(41, 98, 255, 0.16) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(41, 98, 255, 0.16) 1px, transparent 1px);
+  background-size: 50px 50px, 50px 50px, 250px 250px, 250px 250px;
+  pointer-events: none;
+  z-index: 300;
+}
+body.dragging-chart { cursor: move; }
+
+/* Показать «ручку» перетаскивания у asset-head */
+#chart-drag-handle { cursor: move; }
+#chart-drag-handle:hover .asset-title h2 { color: var(--accent); }
+
+/* === Вернуть кнопки сортировки в простом режиме === */
+body.mode-simple .sort-tabs button[data-sort="delta-desc"],
+body.mode-simple .sort-tabs button[data-sort="delta-asc"] {
+  display: flex !important;
+}
+
+/* === Новости: компактный вид (не в доке) === */
+.news-widget.collapsed {
+  width: 180px !important;
+  max-height: 40px;
+}
+.news-widget.collapsed .news-body { display: none; }
+.news-widget.collapsed .news-head { border-bottom: none; }
+
+/* === Мобильная версия — dock внизу по центру === */
+@media (max-width: 640px) {
+  .dock,
+  .dock.centered {
+    top: auto !important;
+    bottom: 10px !important;
+    right: auto !important;
+    left: 50% !important;
+    transform: translateX(-50%) !important;
+  }
+  .dock-btn { padding: 7px 12px; font-size: 11px; }
+  .dock-icon { font-size: 13px; }
+}
