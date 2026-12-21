@@ -6,6 +6,7 @@ const state = {
   sortMode:"delta-desc",
   deltas:{},
   favorites: new Set(JSON.parse(localStorage.getItem('favorites') || '[]')),
+  news: [],
 };
 
 const $ = (id) => document.getElementById(id);
@@ -51,7 +52,6 @@ function getBestYearData(model) {
     data: best.history[best.history.length - 1],
   };
 }
-
 function getYearDelta(history) {
   if (!history || history.length < 2) return null;
   const sorted = history.slice().sort((a,b) => a.date.localeCompare(b.date));
@@ -66,7 +66,6 @@ function getYearDelta(history) {
     points: sorted.length,
   };
 }
-
 function sparkline(history, color){
   if(history.length<2) return "";
   const W=100,H=22,PAD=1;
@@ -82,7 +81,7 @@ function sparkline(history, color){
   return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><polyline points="${pts}" fill="none" stroke="${color}" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
 }
 
-// === Избранное ===
+/* ============ ИЗБРАННОЕ ============ */
 function toggleFavorite(name, event) {
   event.stopPropagation();
   if (state.favorites.has(name)) state.favorites.delete(name);
@@ -95,9 +94,10 @@ function updateFavoritesTab() {
   const tab = $('favorites-tab');
   if (!tab) return;
   const n = state.favorites.size;
-  tab.textContent = n ? `★ Избранное (${n})` : `★ Избранное`;
+  tab.textContent = n ? `★ (${n})` : `★`;
 }
 
+/* ============ МАРКИ ============ */
 function populateBrandSelect() {
   const brandSel = $("brand-select");
   if (!brandSel) return;
@@ -111,7 +111,8 @@ function populateBrandSelect() {
     const diff = brandCount.get(b) - brandCount.get(a);
     return diff !== 0 ? diff : a.localeCompare(b, "ru");
   });
-  brandSel.innerHTML = `<option value="">Все марки (${state.models.length} моделей)</option>`;
+  // Без "(N моделей)"
+  brandSel.innerHTML = `<option value="">Все марки</option>`;
   for (const b of brands) {
     const opt = document.createElement("option");
     opt.value = b;
@@ -128,6 +129,7 @@ function populateBrandSelect() {
   });
 }
 
+/* ============ ЗАГРУЗКА ============ */
 async function load(){
   try {
     const resp = await fetch("data/data.json",{cache:"no-store"});
@@ -139,14 +141,12 @@ async function load(){
     return;
   }
   state.models = state.data.models || [];
-
   state.deltas = {};
   for (const m of state.models) {
     const best = getBestYearData(m);
     const delta = best ? getYearDelta(best.history) : null;
     state.deltas[m.name] = delta ? { ...delta, year: best.year } : null;
   }
-
   const dt = new Date(state.data.generated_at);
   $("updated").textContent = dt.toLocaleString("ru-RU",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
   $("count").textContent = state.models.length;
@@ -162,7 +162,6 @@ async function load(){
       renderModelList();
     });
   }
-
   document.querySelectorAll("#sort-tabs button").forEach(btn => {
     btn.addEventListener("click", () => {
       document.querySelectorAll("#sort-tabs button").forEach(b => b.classList.remove("active"));
@@ -188,10 +187,10 @@ async function load(){
     });
   });
 
-  // Запуск новостей
   loadNews();
 }
 
+/* ============ ТИКЕР ============ */
 function renderTicker(){
   const track = $("ticker-track");
   if (!track) return;
@@ -211,6 +210,7 @@ function renderTicker(){
   track.innerHTML = items.join("") + items.join("");
 }
 
+/* ============ СПИСОК МОДЕЛЕЙ ============ */
 function renderModelList(){
   const list = $("model-list");
   list.innerHTML = "";
@@ -281,12 +281,12 @@ function renderModelList(){
   });
 }
 
+/* ============ МОДЕЛЬ ============ */
 function selectModel(name){
   state.current = name;
   document.querySelectorAll(".model-row").forEach(r=>{
     r.classList.toggle("active", r.dataset.name===name);
   });
-
   const model = state.models.find(m => m.name === name);
   const yearSelect = $("year-select");
   if (yearSelect) {
@@ -320,7 +320,6 @@ function renderAsset(){
     $("asset-sub").textContent = "—";
     return;
   }
-
   let history = [];
   if (model.years && state.selectedYear && model.years[state.selectedYear]) {
     history = model.years[state.selectedYear];
@@ -328,7 +327,6 @@ function renderAsset(){
     const best = getBestYearData(model);
     if (best) history = best.history;
   }
-
   const filteredHistory = sliceByPeriod(history, state.period);
   const last = filteredHistory[filteredHistory.length-1];
   const yearDelta = getYearDelta(filteredHistory);
@@ -341,208 +339,4 @@ function renderAsset(){
     $("m-max").textContent = fmtFull(last.max_avg);
     const dcls = yearDelta ? deltaClass(yearDelta.pct) : "flat";
     const arrow = yearDelta && Math.abs(yearDelta.pct)>=0.005 ? (yearDelta.pct>0?"▲ ":"▼ ") : "";
-    const label = yearDelta
-      ? `${arrow}${fmtPct(yearDelta.pct)} (${yearDelta.from} → ${yearDelta.to})`
-      : "мало данных";
-    $("m-min-d").textContent = label;
-    $("m-min-d").className = "metric-delta " + dcls;
-    $("m-max-d").textContent = label;
-    $("m-max-d").className = "metric-delta " + dcls;
-
-    const spread = last.max_avg - last.min_avg;
-    $("m-spread").textContent = fmtFull(spread);
-    $("m-spread-p").textContent = last.min_avg ? ((spread/last.min_avg)*100).toFixed(1)+"% от MIN" : "—";
-
-    const mins = filteredHistory.map(h=>h.min_avg);
-    const maxs = filteredHistory.map(h=>h.max_avg);
-    $("m-period").textContent = yearDelta ? fmtPct(yearDelta.pct) : "—";
-    $("m-period").style.color = yearDelta ? (yearDelta.pct>0?"var(--up)":yearDelta.pct<0?"var(--down)":"var(--text)") : "var(--text)";
-    $("m-period-rng").textContent = `${fmtCompact(Math.min(...mins))} – ${fmtCompact(Math.max(...maxs))}`;
-    $("chart-hint").textContent = `${filteredHistory.length} точек`;
-  } else {
-    ["m-min","m-max","m-spread","m-period"].forEach(id=>$(id).textContent="—");
-    ["m-min-d","m-max-d","m-spread-p","m-period-rng"].forEach(id=>{
-      $(id).textContent="—"; $(id).className="metric-delta muted";
-    });
-    $("chart-hint").textContent = "Нет данных";
-  }
-  renderChart(filteredHistory);
-}
-
-function renderChart(history){
-  const ctx = $("chart").getContext("2d");
-  if(state.chart) state.chart.destroy();
-  const labels = history.map(h=>h.date);
-  const mins = history.map(h=>h.min_avg);
-  const maxs = history.map(h=>h.max_avg);
-  const mids = history.map(h => Math.round((h.min_avg + h.max_avg) / 2));
-
-  const gMin = ctx.createLinearGradient(0,0,0,400);
-  gMin.addColorStop(0,"rgba(14,203,129,0.20)");
-  gMin.addColorStop(1,"rgba(14,203,129,0)");
-  const gMax = ctx.createLinearGradient(0,0,0,400);
-  gMax.addColorStop(0,"rgba(246,70,93,0.20)");
-  gMax.addColorStop(1,"rgba(246,70,93,0)");
-
-  state.chart = new Chart(ctx,{
-    type:"line",
-    data:{ labels, datasets:[
-      { label:"min_avg", data:mins, borderColor:"#0ecb81", backgroundColor:gMin,
-        fill:true, tension:0.25, pointRadius: history.length === 1 ? 5 : 0, pointHoverRadius:5,
-        pointHoverBackgroundColor:"#0ecb81", pointHoverBorderColor:"#0b0e11", borderWidth:1.8 },
-      { label:"max_avg", data:maxs, borderColor:"#f6465d", backgroundColor:gMax,
-        fill:true, tension:0.25, pointRadius: history.length === 1 ? 5 : 0, pointHoverRadius:5,
-        pointHoverBackgroundColor:"#f6465d", pointHoverBorderColor:"#0b0e11", borderWidth:1.8 },
-      { label:"mid_avg", data:mids, borderColor:"#f3ba2f", backgroundColor:"transparent",
-        borderDash:[5,5], tension:0.25, pointRadius: history.length === 1 ? 4 : 0, pointHoverRadius:5,
-        pointHoverBackgroundColor:"#f3ba2f", pointHoverBorderColor:"#0b0e11", borderWidth:1.5 }
-    ]},
-    options:{
-      responsive:true, maintainAspectRatio:false, animation:{duration:300},
-      interaction:{mode:"index", intersect:false},
-      plugins:{
-        legend:{display:false},
-        tooltip:{
-          backgroundColor:"#1a1f2e", borderColor:"#2f3545", borderWidth:1,
-          titleColor:"#d1d4dc", bodyColor:"#d1d4dc",
-          titleFont:{family:"JetBrains Mono, monospace", size:11},
-          bodyFont:{family:"JetBrains Mono, monospace", size:12},
-          padding:10, displayColors:true,
-          callbacks:{ label:(c)=>` ${c.dataset.label}: ${fmtFull(c.parsed.y)}` }
-        }
-      },
-      scales:{
-        x:{ grid:{color:"rgba(35,40,56,0.6)", drawBorder:false},
-            ticks:{color:"#787b86", font:{family:"JetBrains Mono, monospace", size:10.5}, maxRotation:0, autoSkipPadding:20} },
-        y:{ position:"right", grid:{color:"rgba(35,40,56,0.6)", drawBorder:false},
-            ticks:{color:"#787b86", font:{family:"JetBrains Mono, monospace", size:10.5}, callback:(v)=>fmtCompact(v)} }
-      }
-    }
-  });
-}
-
-// ================== НОВОСТИ ==================
-async function loadNews(){
-  const body = $("news-body");
-  const widget = $("news-widget");
-  if (!body || !widget) return;
-
-  // Состояние свёрнутости
-  const collapsed = localStorage.getItem("news-collapsed") === "1";
-  if (collapsed) widget.classList.add("collapsed");
-  $("news-toggle").textContent = collapsed ? "+" : "–";
-
-  $("news-toggle").addEventListener("click", () => {
-    const isCollapsed = widget.classList.toggle("collapsed");
-    localStorage.setItem("news-collapsed", isCollapsed ? "1" : "0");
-    $("news-toggle").textContent = isCollapsed ? "+" : "–";
-  });
-
-  try {
-    const resp = await fetch("data/news.json", { cache: "no-store" });
-    if (!resp.ok) throw new Error("HTTP " + resp.status);
-    const data = await resp.json();
-    const items = data.items || [];
-
-    if (!items.length) {
-      body.innerHTML = `<div class="news-loading">Новостей пока нет</div>`;
-      return;
-    }
-
-    body.innerHTML = items.map(it => {
-      const dt = parseNewsDate(it.published);
-      return `<a class="news-item" href="${it.link}" target="_blank" rel="noopener">
-        <span class="news-item-title">${escapeHtml(it.title)}</span>
-        <span class="news-item-meta">${it.source || ""} · ${dt}</span>
-      </a>`;
-    }).join("");
-  } catch (e) {
-    body.innerHTML = `<div class="news-loading">Не удалось загрузить новости</div>`;
-  }
-}
-
-function parseNewsDate(s){
-  if (!s) return "";
-  try {
-    const d = new Date(s);
-    if (isNaN(d.getTime())) return s.slice(0, 16);
-    return d.toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
-  } catch { return ""; }
-}
-function escapeHtml(s){
-  return String(s).replace(/[&<>"']/g, c => (
-    { '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]
-  ));
-}
-
-// ================== РЕСАЙЗЕРЫ ==================
-function initResizers() {
-  // Вертикальный — ширина сайдбара
-  const resizer = $("resizer-vertical");
-  const layout = $("layout");
-  const sidebar = $("sidebar");
-  if (!resizer || !layout || !sidebar) return;
-
-  const savedWidth = parseInt(localStorage.getItem("sidebar-width"), 10);
-  if (savedWidth && savedWidth >= 280 && savedWidth <= 700) {
-    layout.style.gridTemplateColumns = `${savedWidth}px 4px 1fr`;
-  }
-
-  let dragging = false;
-  resizer.addEventListener("mousedown", (e) => {
-    dragging = true;
-    document.body.style.cursor = "col-resize";
-    document.body.style.userSelect = "none";
-    e.preventDefault();
-  });
-  document.addEventListener("mousemove", (e) => {
-    if (!dragging) return;
-    const rect = layout.getBoundingClientRect();
-    const newWidth = Math.max(280, Math.min(700, e.clientX - rect.left));
-    layout.style.gridTemplateColumns = `${newWidth}px 4px 1fr`;
-    if (state.chart) state.chart.resize();
-  });
-  document.addEventListener("mouseup", () => {
-    if (!dragging) return;
-    dragging = false;
-    document.body.style.cursor = "";
-    document.body.style.userSelect = "";
-    const currentWidth = parseInt(layout.style.gridTemplateColumns, 10) || sidebar.offsetWidth;
-    localStorage.setItem("sidebar-width", currentWidth);
-  });
-
-  // Горизонтальный — высота графика
-  const chartResizer = $("chart-resizer");
-  const chartWrap = $("chart-wrap");
-  if (!chartResizer || !chartWrap) return;
-
-  const savedHeight = parseInt(localStorage.getItem("chart-height"), 10);
-  if (savedHeight && savedHeight >= 220 && savedHeight <= 800) {
-    chartWrap.style.height = savedHeight + "px";
-  }
-
-  let draggingChart = false;
-  chartResizer.addEventListener("mousedown", (e) => {
-    draggingChart = true;
-    document.body.style.cursor = "row-resize";
-    document.body.style.userSelect = "none";
-    e.preventDefault();
-  });
-  document.addEventListener("mousemove", (e) => {
-    if (!draggingChart) return;
-    const rect = chartWrap.getBoundingClientRect();
-    const newHeight = Math.max(220, Math.min(800, e.clientY - rect.top));
-    chartWrap.style.height = newHeight + "px";
-    if (state.chart) state.chart.resize();
-  });
-  document.addEventListener("mouseup", () => {
-    if (!draggingChart) return;
-    draggingChart = false;
-    document.body.style.cursor = "";
-    document.body.style.userSelect = "";
-    localStorage.setItem("chart-height", chartWrap.offsetHeight);
-  });
-}
-
-initResizers();
-load();
+    const
