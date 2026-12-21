@@ -1503,3 +1503,30 @@ body.mode-simple .win-metrics .pro-only-metric { display: none; }
   height: 1px;
   transform: translateY(-0.5px);
 }
+@media (max-width: 980px) {
+  html, body { height: auto !important; overflow-y: auto !important; overflow-x: hidden; }
+  .layout { display: block !important; min-height: 100vh; overflow: visible !important; }
+  .resizer { display: none !important; }
+  .sidebar { display: flex; flex-direction: column; border-right: none; border-bottom: 1px solid var(--border); overflow: visible !important; }
+
+  body:not(.has-charts) .sidebar { height: calc(100vh - 52px); max-height: none !important; }
+  body:not(.has-charts) .models-list { flex: 1; min-height: 0; max-height: none !important; overflow-y: auto; }
+  body:not(.has-charts) .charts-area { display: none !important; }
+
+  body.has-charts .sidebar { max-height: 50vh !important; overflow: hidden; }
+  body.has-charts .models-list { flex: 1; min-height: 0; max-height: none !important; overflow-y: auto; }
+  body.has-charts .charts-area {
+    display: flex !important; flex-direction: column; gap: 12px; padding: 10px;
+    overflow: visible !important; position: static !important; min-height: auto !important;
+  }
+
+  .chart-window {
+    position: static !important; left: auto !important; top: auto !important;
+    width: 100% !important; height: auto !important; min-height: 380px;
+    transform: none !important; z-index: 1 !important;
+    scroll-margin-top: 60px;
+  }
+  .chart-window-header { cursor: default; }
+  .resize-handle { display: none !important; }
+  .charts-empty { display: none !important; }
+}
