@@ -8,7 +8,7 @@ const state = {
   favorites: new Set(JSON.parse(localStorage.getItem('favorites') || '[]')),
   news: [],
   mode: localStorage.getItem('mode') || 'pro',
-  openCharts: new Map(), // name → chartData
+  openCharts: new Map(),
   zIndex: 10,
   current: null,
 };
@@ -105,7 +105,6 @@ function applyMode(mode) {
   const btn = $('mode-toggle');
   if (btn) btn.textContent = mode === 'simple' ? '👤 Простой' : '👤 Профи';
   localStorage.setItem('mode', mode);
-  // Перерисовать все открытые окна
   for (const [, cd] of state.openCharts) {
     renderChartWindow(cd);
   }
@@ -320,7 +319,6 @@ function openChartWindow(name) {
   const W = Math.min(620, areaRect.width - 40);
   const H = Math.min(420, areaRect.height - 40);
 
-  // Каскадом
   const count = state.openCharts.size;
   const maxX = Math.max(0, areaRect.width - W - 20);
   const maxY = Math.max(0, areaRect.height - H - 20);
@@ -337,7 +335,6 @@ function openChartWindow(name) {
   el.style.zIndex = state.zIndex;
   area.appendChild(el);
 
-  // Скрыть "кликните модель"
   $('charts-empty')?.classList.add('hidden');
 
   const best = getBestYearData(model);
@@ -374,7 +371,6 @@ function openChartWindow(name) {
   populateWindowYearSelect(cd);
   renderChartWindow(cd);
 
-  // Подсветка активного окна
   el.addEventListener('mousedown', () => {
     state.zIndex++;
     el.style.zIndex = state.zIndex;
@@ -385,7 +381,6 @@ function openChartWindow(name) {
       r.classList.toggle("active", r.dataset.name === name);
     });
   });
-  el.classList.add('active');
   document.querySelectorAll('.chart-window').forEach(w => w.classList.remove('active'));
   el.classList.add('active');
 }
@@ -497,7 +492,6 @@ function populateWindowYearSelect(cd) {
 }
 
 function bindChartWindowControls(cd) {
-  // Period tabs
   cd.els.periodTabs.forEach(btn => {
     btn.addEventListener('click', () => {
       cd.els.periodTabs.forEach(b => b.classList.remove('active'));
@@ -506,7 +500,6 @@ function bindChartWindowControls(cd) {
       renderChartWindow(cd);
     });
   });
-  // Close
   const closeBtn = cd.el.querySelector('[data-close-win]');
   if (closeBtn) {
     closeBtn.addEventListener('click', () => closeChartWindow(cd.model.name));
@@ -635,11 +628,12 @@ function renderChartDraw(cd, history) {
   });
 }
 
-/* ============ DRAG ОКНА === */
+/* ============ DRAG ОКНА + МАГНИТ ============ */
 function initChartWindowDrag(el) {
   const handle = el.querySelector('[data-drag-handle]');
   if (!handle) return;
   let dragging = false, sx = 0, sy = 0, ox = 0, oy = 0;
+  const SNAP = 12;
 
   handle.addEventListener('mousedown', (e) => {
     if (e.target.closest('button, select, .period-tabs')) return;
@@ -648,6 +642,8 @@ function initChartWindowDrag(el) {
     ox = parseFloat(el.style.left) || 0;
     oy = parseFloat(el.style.top) || 0;
     document.body.style.userSelect = 'none';
+    document.body.classList.add('dragging-window');
+    el.classList.add('snap-active');
     e.preventDefault();
   });
 
@@ -659,17 +655,122 @@ function initChartWindowDrag(el) {
     const winH = el.offsetHeight;
     let nx = ox + (e.clientX - sx);
     let ny = oy + (e.clientY - sy);
+
+    const targets = getSnapTargets(el);
+
+    // --- Прилипание по X ---
+    let snapX = null;
+    for (const tx of targets.x) {
+      if (Math.abs(nx - tx) < SNAP) {
+        if (snapX === null || Math.abs(tx - nx) < Math.abs(snapX - nx)) snapX = tx;
+      }
+      if (Math.abs(nx + winW - tx) < SNAP) {
+        const candidate = tx - winW;
+        if (snapX === null || Math.abs(candidate - nx) < Math.abs(snapX - nx)) snapX = candidate;
+      }
+    }
+    if (snapX !== null) nx = snapX;
+
+    // --- Прилипание по Y ---
+    let snapY = null;
+    for (const ty of targets.y) {
+      if (Math.abs(ny - ty) < SNAP) {
+        if (snapY === null || Math.abs(ty - ny) < Math.abs(snapY - ny)) snapY = ty;
+      }
+      if (Math.abs(ny + winH - ty) < SNAP) {
+        const candidate = ty - winH;
+        if (snapY === null || Math.abs(candidate - ny) < Math.abs(snapY - ny)) snapY = candidate;
+      }
+    }
+    if (snapY !== null) ny = snapY;
+
+    // --- Ограничение границами области ---
     nx = Math.max(0, Math.min(areaRect.width - winW, nx));
     ny = Math.max(0, Math.min(areaRect.height - winH, ny));
+
     el.style.left = nx + 'px';
     el.style.top = ny + 'px';
+
+    showSnapGuides(el, targets, nx, ny, winW, winH);
   });
 
   document.addEventListener('mouseup', () => {
     if (!dragging) return;
     dragging = false;
     document.body.style.userSelect = '';
+    document.body.classList.remove('dragging-window');
+    el.classList.remove('snap-active');
+    hideSnapGuides();
   });
+}
+
+/* ---------- Помощник: список целей ---------- */
+function getSnapTargets(el) {
+  const area = $('charts-area');
+  const areaRect = area.getBoundingClientRect();
+  const targets = {
+    x: [0, areaRect.width],
+    y: [0, areaRect.height],
+  };
+  document.querySelectorAll('.chart-window').forEach(w => {
+    if (w === el) return;
+    const r = w.getBoundingClientRect();
+    targets.x.push(r.left - areaRect.left);
+    targets.x.push(r.right - areaRect.left);
+    targets.y.push(r.top - areaRect.top);
+    targets.y.push(r.bottom - areaRect.top);
+  });
+  return targets;
+}
+
+/* ---------- Направляющие привязки ---------- */
+let snapGuidesEl = null;
+function ensureSnapGuides() {
+  if (snapGuidesEl && snapGuidesEl.parentElement) return snapGuidesEl;
+  snapGuidesEl = document.createElement('div');
+  snapGuidesEl.id = 'snap-guides';
+  snapGuidesEl.innerHTML = '';
+  const area = $('charts-area');
+  if (area) area.appendChild(snapGuidesEl);
+  return snapGuidesEl;
+}
+
+function showSnapGuides(el, targets, nx, ny, winW, winH) {
+  const area = $('charts-area');
+  if (!area) return;
+  const g = ensureSnapGuides();
+  g.innerHTML = '';
+
+  const vertX = [];
+  for (const tx of targets.x) {
+    if (Math.abs(nx - tx) < 0.5) vertX.push(tx);
+    if (Math.abs(nx + winW - tx) < 0.5) vertX.push(tx);
+  }
+  const horzY = [];
+  for (const ty of targets.y) {
+    if (Math.abs(ny - ty) < 0.5) horzY.push(ty);
+    if (Math.abs(ny + winH - ty) < 0.5) horzY.push(ty);
+  }
+
+  const uniqVert = [...new Set(vertX.map(v => Math.round(v)))];
+  const uniqHorz = [...new Set(horzY.map(v => Math.round(v)))];
+
+  for (const x of uniqVert) {
+    const line = document.createElement('div');
+    line.className = 'snap-guide snap-guide-v';
+    line.style.left = x + 'px';
+    g.appendChild(line);
+  }
+  for (const y of uniqHorz) {
+    const line = document.createElement('div');
+    line.className = 'snap-guide snap-guide-h';
+    line.style.top = y + 'px';
+    g.appendChild(line);
+  }
+}
+
+function hideSnapGuides() {
+  if (snapGuidesEl) snapGuidesEl.innerHTML = '';
 }
 
 /* ============ RESIZE ОКНА (8 ручек) ============ */
@@ -863,7 +964,6 @@ function initNewsToggle() {
 
 /* ============ ДОК (только Модели) ============ */
 const dockedPanels = new Set(JSON.parse(localStorage.getItem('docked-panels') || '[]'));
-// Старые id content/news-widget — убираем
 dockedPanels.delete('content');
 dockedPanels.delete('news-widget');
 
@@ -901,7 +1001,6 @@ function collapsePanel(panelId) {
     saveDockedPanels();
     updateDock();
     if (panelId === 'sidebar') document.body.classList.add('no-sidebar');
-    // Пересчитать размеры графиков
     setTimeout(() => {
       for (const [, cd] of state.openCharts) {
         if (cd.chart) cd.chart.resize();
