@@ -5,10 +5,10 @@ export const state = {
   brandFilter: "",
   sortMode: "delta-desc",
   deltas: {},
-  favorites: new Set(JSON.parse(localStorage.getItem('favorites') || '[]')),
+  favorites: new Set(JSON.parse(localStorage.getItem("favorites") || "[]")),
   news: [],
-  mode: localStorage.getItem('mode') || 'pro',
+  mode: localStorage.getItem("mode") || "pro",
   openCharts: new Map(),
-  zIndex: 10,
+  zIndex: 100,
   current: null,
 };
