@@ -5,6 +5,7 @@ const state = {
   search:"", brandFilter:"", period:180, chart:null,
   sortMode:"delta-desc",
   deltas:{},
+  favorites: new Set(JSON.parse(localStorage.getItem('favorites') || '[]')),
 };
 
 const $ = (id) => document.getElementById(id);
@@ -81,32 +82,42 @@ function sparkline(history, color){
   return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><polyline points="${pts}" fill="none" stroke="${color}" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
 }
 
+// === Избранное ===
+function toggleFavorite(name, event) {
+  event.stopPropagation();
+  if (state.favorites.has(name)) state.favorites.delete(name);
+  else state.favorites.add(name);
+  localStorage.setItem('favorites', JSON.stringify([...state.favorites]));
+  updateFavoritesTab();
+  renderModelList();
+}
+function updateFavoritesTab() {
+  const tab = $('favorites-tab');
+  if (!tab) return;
+  const n = state.favorites.size;
+  tab.textContent = n ? `★ Избранное (${n})` : `★ Избранное`;
+}
+
 function populateBrandSelect() {
   const brandSel = $("brand-select");
   if (!brandSel) return;
-
   const brandCount = new Map();
   for (const m of state.models) {
     const mark = (m.mark || "").trim();
     if (!mark) continue;
     brandCount.set(mark, (brandCount.get(mark) || 0) + 1);
   }
-
-  // Сортировка: топ-марки по количеству моделей вверху
   const brands = [...brandCount.keys()].sort((a, b) => {
     const diff = brandCount.get(b) - brandCount.get(a);
-    if (diff !== 0) return diff;
-    return a.localeCompare(b, "ru");
+    return diff !== 0 ? diff : a.localeCompare(b, "ru");
   });
-
-  brandSel.innerHTML = `<option value="">Все марки (${state.models.length})</option>`;
+  brandSel.innerHTML = `<option value="">Все марки (${state.models.length} моделей)</option>`;
   for (const b of brands) {
     const opt = document.createElement("option");
     opt.value = b;
     opt.textContent = `${b} (${brandCount.get(b)})`;
     brandSel.appendChild(opt);
   }
-
   brandSel.addEventListener("change", (e) => {
     state.brandFilter = e.target.value;
     renderModelList();
@@ -141,6 +152,7 @@ async function load(){
   $("count").textContent = state.models.length;
 
   populateBrandSelect();
+  updateFavoritesTab();
   renderTicker();
 
   const searchEl = $("model-search");
@@ -175,6 +187,9 @@ async function load(){
       renderAsset();
     });
   });
+
+  // Запуск новостей
+  loadNews();
 }
 
 function renderTicker(){
@@ -203,17 +218,16 @@ function renderModelList(){
   const bf = state.brandFilter || "";
 
   let models = state.models.slice();
-  if (bf) {
-    models = models.filter(m => (m.mark || "").trim() === bf);
-  }
-  if (q) {
-    models = models.filter(m => m.name.toLowerCase().includes(q));
+  if (bf) models = models.filter(m => (m.mark || "").trim() === bf);
+  if (q) models = models.filter(m => m.name.toLowerCase().includes(q));
+  if (state.sortMode === "favorites") {
+    models = models.filter(m => state.favorites.has(m.name));
   }
 
   $("count").textContent = models.length;
 
   if (!models.length) {
-    list.innerHTML = `<div class="loading">Ничего не найдено${bf ? ' по марке ' + bf : ''}</div>`;
+    list.innerHTML = `<div class="loading">${state.sortMode === 'favorites' ? 'Нет избранных моделей' : 'Ничего не найдено'}</div>`;
     return;
   }
 
@@ -246,17 +260,22 @@ function renderModelList(){
     const cls = pct==null ? "flat" : deltaClass(pct);
     const arrow = pct==null ? "" : pct>0.005 ? "▲" : pct<-0.005 ? "▼" : "•";
     const sparkColor = cls==="up"?"#0ecb81":cls==="down"?"#f6465d":"#787b86";
+    const isFav = state.favorites.has(m.name);
 
     const row = document.createElement("div");
     row.className = "model-row" + (m.name===state.current?" active":"");
     row.dataset.name = m.name;
     row.innerHTML = `
+      <div class="star ${isFav ? 'active' : ''}" title="В избранное">${isFav ? '★' : '☆'}</div>
       <div class="name" title="${m.name}">${m.name}</div>
-      <div class="num">${best ? fmtCompact(best.data.min_avg) : "—"}</div>
-      <div class="num max">${best ? fmtCompact(best.data.max_avg) : "—"}</div>
+      <div class="num-minmax">
+        <span class="num">${best ? fmtCompact(best.data.min_avg) : "—"}</span>
+        <span class="num max">${best ? fmtCompact(best.data.max_avg) : "—"}</span>
+      </div>
       <div class="delta ${cls}">${pct!=null ? arrow + " " + fmtPct(pct) : "—"}</div>
       <div class="spark">${best ? sparkline(best.history.slice(-30), sparkColor) : ""}</div>
     `;
+    row.querySelector(".star").addEventListener("click", (e) => toggleFavorite(m.name, e));
     row.addEventListener("click",()=>selectModel(m.name));
     list.appendChild(row);
   });
@@ -353,7 +372,6 @@ function renderAsset(){
 function renderChart(history){
   const ctx = $("chart").getContext("2d");
   if(state.chart) state.chart.destroy();
-
   const labels = history.map(h=>h.date);
   const mins = history.map(h=>h.min_avg);
   const maxs = history.map(h=>h.max_avg);
@@ -403,4 +421,128 @@ function renderChart(history){
   });
 }
 
+// ================== НОВОСТИ ==================
+async function loadNews(){
+  const body = $("news-body");
+  const widget = $("news-widget");
+  if (!body || !widget) return;
+
+  // Состояние свёрнутости
+  const collapsed = localStorage.getItem("news-collapsed") === "1";
+  if (collapsed) widget.classList.add("collapsed");
+  $("news-toggle").textContent = collapsed ? "+" : "–";
+
+  $("news-toggle").addEventListener("click", () => {
+    const isCollapsed = widget.classList.toggle("collapsed");
+    localStorage.setItem("news-collapsed", isCollapsed ? "1" : "0");
+    $("news-toggle").textContent = isCollapsed ? "+" : "–";
+  });
+
+  try {
+    const resp = await fetch("data/news.json", { cache: "no-store" });
+    if (!resp.ok) throw new Error("HTTP " + resp.status);
+    const data = await resp.json();
+    const items = data.items || [];
+
+    if (!items.length) {
+      body.innerHTML = `<div class="news-loading">Новостей пока нет</div>`;
+      return;
+    }
+
+    body.innerHTML = items.map(it => {
+      const dt = parseNewsDate(it.published);
+      return `<a class="news-item" href="${it.link}" target="_blank" rel="noopener">
+        <span class="news-item-title">${escapeHtml(it.title)}</span>
+        <span class="news-item-meta">${it.source || ""} · ${dt}</span>
+      </a>`;
+    }).join("");
+  } catch (e) {
+    body.innerHTML = `<div class="news-loading">Не удалось загрузить новости</div>`;
+  }
+}
+
+function parseNewsDate(s){
+  if (!s) return "";
+  try {
+    const d = new Date(s);
+    if (isNaN(d.getTime())) return s.slice(0, 16);
+    return d.toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+  } catch { return ""; }
+}
+function escapeHtml(s){
+  return String(s).replace(/[&<>"']/g, c => (
+    { '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]
+  ));
+}
+
+// ================== РЕСАЙЗЕРЫ ==================
+function initResizers() {
+  // Вертикальный — ширина сайдбара
+  const resizer = $("resizer-vertical");
+  const layout = $("layout");
+  const sidebar = $("sidebar");
+  if (!resizer || !layout || !sidebar) return;
+
+  const savedWidth = parseInt(localStorage.getItem("sidebar-width"), 10);
+  if (savedWidth && savedWidth >= 280 && savedWidth <= 700) {
+    layout.style.gridTemplateColumns = `${savedWidth}px 4px 1fr`;
+  }
+
+  let dragging = false;
+  resizer.addEventListener("mousedown", (e) => {
+    dragging = true;
+    document.body.style.cursor = "col-resize";
+    document.body.style.userSelect = "none";
+    e.preventDefault();
+  });
+  document.addEventListener("mousemove", (e) => {
+    if (!dragging) return;
+    const rect = layout.getBoundingClientRect();
+    const newWidth = Math.max(280, Math.min(700, e.clientX - rect.left));
+    layout.style.gridTemplateColumns = `${newWidth}px 4px 1fr`;
+    if (state.chart) state.chart.resize();
+  });
+  document.addEventListener("mouseup", () => {
+    if (!dragging) return;
+    dragging = false;
+    document.body.style.cursor = "";
+    document.body.style.userSelect = "";
+    const currentWidth = parseInt(layout.style.gridTemplateColumns, 10) || sidebar.offsetWidth;
+    localStorage.setItem("sidebar-width", currentWidth);
+  });
+
+  // Горизонтальный — высота графика
+  const chartResizer = $("chart-resizer");
+  const chartWrap = $("chart-wrap");
+  if (!chartResizer || !chartWrap) return;
+
+  const savedHeight = parseInt(localStorage.getItem("chart-height"), 10);
+  if (savedHeight && savedHeight >= 220 && savedHeight <= 800) {
+    chartWrap.style.height = savedHeight + "px";
+  }
+
+  let draggingChart = false;
+  chartResizer.addEventListener("mousedown", (e) => {
+    draggingChart = true;
+    document.body.style.cursor = "row-resize";
+    document.body.style.userSelect = "none";
+    e.preventDefault();
+  });
+  document.addEventListener("mousemove", (e) => {
+    if (!draggingChart) return;
+    const rect = chartWrap.getBoundingClientRect();
+    const newHeight = Math.max(220, Math.min(800, e.clientY - rect.top));
+    chartWrap.style.height = newHeight + "px";
+    if (state.chart) state.chart.resize();
+  });
+  document.addEventListener("mouseup", () => {
+    if (!draggingChart) return;
+    draggingChart = false;
+    document.body.style.cursor = "";
+    document.body.style.userSelect = "";
+    localStorage.setItem("chart-height", chartWrap.offsetHeight);
+  });
+}
+
+initResizers();
 load();
