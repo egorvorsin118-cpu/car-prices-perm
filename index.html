@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="theme-color" content="#0b0e11" />
   <title>CAR/PRICE PERM — динамика цен</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%230b0e11'/%3E%3Cpath d='M32 12 L52 32 L32 52 L12 32 Z' fill='%230ecb81'/%3E%3Cpath d='M32 22 L42 32 L32 42 L22 32 Z' fill='%230b0e11'/%3E%3C/svg%3E" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -18,8 +19,7 @@
       <div class="ticker-track" id="ticker-track"></div>
     </div>
     <div class="top-meta">
-      <button class="top-btn" id="btn-news-full" title="Все новости">📰</button>
-      <a href="catalog.html" class="nav-link">Каталог →</a>
+      <button class="mode-toggle" id="mode-toggle" title="Режим отображения">👤 Профи</button>
       <span class="live"><span class="dot"></span>LIVE</span>
       <span id="updated">—</span>
     </div>
@@ -28,11 +28,9 @@
   <main class="layout" id="layout">
     <aside class="sidebar" id="sidebar">
       <div class="panel-head">
-        <span>Модели</span>
-        <div class="panel-head-actions">
-          <span class="count" id="count">0</span>
-          <button class="panel-btn" data-collapse="sidebar" title="Свернуть">—</button>
-        </div>
+        <button class="panel-btn" data-collapse="sidebar" title="Свернуть">—</button>
+        <span class="panel-title">Модели</span>
+        <span class="count" id="count">0</span>
       </div>
       <div class="models-search">
         <select id="brand-select" class="brand-select">
@@ -57,9 +55,12 @@
 
     <section class="content" id="content">
       <div class="asset-head" id="chart-drag-handle">
-        <div class="asset-title">
-          <h2 id="asset-name">—</h2>
-          <span class="asset-sub" id="asset-sub">—</span>
+        <div class="asset-head-left">
+          <button class="panel-btn" data-collapse="content" title="Свернуть">—</button>
+          <div class="asset-title">
+            <h2 id="asset-name">—</h2>
+            <span class="asset-sub" id="asset-sub">—</span>
+          </div>
         </div>
         <div class="asset-controls">
           <select id="year-select" class="year-select"></select>
@@ -69,27 +70,32 @@
             <button data-p="365">1Y</button>
             <button data-p="0">ALL</button>
           </div>
-          <button class="panel-btn" data-collapse="content" title="Свернуть">—</button>
         </div>
       </div>
 
       <div class="metrics">
         <div class="metric">
-          <div class="metric-label">MIN_AVG</div>
+          <div class="metric-label">
+            <span class="pro-only">MIN_AVG</span>
+            <span class="simple-only">Самая дешёвая</span>
+          </div>
           <div class="metric-value" id="m-min">—</div>
           <div class="metric-delta" id="m-min-d">—</div>
         </div>
         <div class="metric">
-          <div class="metric-label">MAX_AVG</div>
+          <div class="metric-label">
+            <span class="pro-only">MAX_AVG</span>
+            <span class="simple-only">Самая дорогая</span>
+          </div>
           <div class="metric-value" id="m-max">—</div>
           <div class="metric-delta" id="m-max-d">—</div>
         </div>
-        <div class="metric">
+        <div class="metric pro-only-metric">
           <div class="metric-label">SPREAD</div>
           <div class="metric-value" id="m-spread">—</div>
           <div class="metric-delta muted" id="m-spread-p">—</div>
         </div>
-        <div class="metric">
+        <div class="metric pro-only-metric">
           <div class="metric-label">Δ ЗА ПЕРИОД</div>
           <div class="metric-value" id="m-period">—</div>
           <div class="metric-delta muted" id="m-period-rng">—</div>
@@ -98,9 +104,9 @@
 
       <div class="chart-panel">
         <div class="chart-toolbar">
-          <span class="legend"><i class="sw min"></i>min_avg</span>
-          <span class="legend"><i class="sw mid"></i>mid_avg</span>
-          <span class="legend"><i class="sw max"></i>max_avg</span>
+          <span class="legend"><i class="sw min"></i><span class="pro-only">min_avg</span><span class="simple-only">Мин</span></span>
+          <span class="legend pro-only-legend"><i class="sw mid"></i>mid_avg</span>
+          <span class="legend"><i class="sw max"></i><span class="pro-only">max_avg</span><span class="simple-only">Макс</span></span>
           <span class="chart-hint" id="chart-hint">—</span>
         </div>
         <div class="chart-wrap" id="chart-wrap">
@@ -110,8 +116,8 @@
       </div>
 
       <p class="footnote">
-        min_avg — среднее двух самых дешёвых объявлений, max_avg — двух самых дорогих.
-        Битые и «не на ходу» отфильтрованы. Данные обновляются раз в месяц. Регион: Пермский край.
+        <span class="pro-only">min_avg — среднее двух самых дешёвых объявлений, max_avg — двух самых дорогих. Битые и «не на ходу» отфильтрованы. Данные обновляются раз в месяц. Регион: Пермский край.</span>
+        <span class="simple-only">Здесь показано, сколько стоят самые дешёвые и самые дорогие машины выбранной модели в Пермском крае. Битые и «не на ходу» не учитываются.</span>
       </p>
     </section>
   </main>
@@ -128,17 +134,22 @@
     </div>
   </aside>
 
-  <div class="news-modal" id="news-modal">
-    <div class="news-modal-inner">
-      <div class="news-modal-header">
-        <h2>📰 Авто-новости</h2>
-        <button class="news-modal-close" id="news-modal-close">×</button>
+  <div class="dock" id="dock"></div>
+
+  <!-- Модалка топ-5 изменений (glass) -->
+  <div class="changes-modal" id="changes-modal">
+    <div class="changes-modal-inner">
+      <div class="changes-modal-header">
+        <h2>🔥 Главные изменения цен</h2>
+        <button class="changes-modal-close" id="changes-modal-close">×</button>
       </div>
-      <div class="news-modal-body" id="news-modal-body"></div>
+      <div class="changes-modal-sub" id="changes-modal-sub">—</div>
+      <div class="changes-modal-body" id="changes-modal-body"></div>
+      <div class="changes-modal-footer">
+        <button class="changes-modal-btn" id="changes-modal-ok">Понятно, закрыть</button>
+      </div>
     </div>
   </div>
-
-  <div class="dock" id="dock"></div>
 
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="app.js"></script>
