@@ -1467,3 +1467,39 @@ body.mode-simple .win-metrics .pro-only-metric { display: none; }
 
 /* Убираем старую рамку .content если где-то осталась */
 .content:hover { border-color: transparent !important; }
+/* ==========================================
+   МАГНИТНОЕ ПРИЛИПАНИЕ ОКОН
+   ========================================== */
+
+.chart-window.snap-active {
+  box-shadow: 0 12px 40px rgba(41, 98, 255, 0.35),
+              0 0 0 1px rgba(41, 98, 255, 0.5) !important;
+}
+
+/* Направляющие привязки */
+#snap-guides {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9999;
+}
+
+.snap-guide {
+  position: absolute;
+  background: rgba(41, 98, 255, 0.65);
+  box-shadow: 0 0 6px rgba(41, 98, 255, 0.8);
+}
+
+.snap-guide-v {
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  transform: translateX(-0.5px);
+}
+
+.snap-guide-h {
+  left: 0;
+  right: 0;
+  height: 1px;
+  transform: translateY(-0.5px);
+}
