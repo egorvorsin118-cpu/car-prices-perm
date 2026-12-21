@@ -12,7 +12,7 @@ const state = {
 
 const $ = (id) => document.getElementById(id);
 const nf = new Intl.NumberFormat("ru-RU");
-const TZ = "Asia/Yekaterinburg"; // Пермь = UTC+5
+const TZ = "Asia/Yekaterinburg";
 
 const fmtFull = (p) => p==null||!isFinite(p) ? "—" : nf.format(Math.round(p))+" ₽";
 function fmtCompact(p){
@@ -95,7 +95,7 @@ function sparkline(history, color){
   return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><polyline points="${pts}" fill="none" stroke="${color}" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
 }
 
-/* ============ РЕЖИМ ПРОФИ / ПРОСТОЙ ============ */
+/* ============ РЕЖИМ ============ */
 function applyMode(mode) {
   state.mode = mode;
   document.body.classList.toggle('mode-simple', mode === 'simple');
@@ -103,12 +103,13 @@ function applyMode(mode) {
   const btn = $('mode-toggle');
   if (btn) btn.textContent = mode === 'simple' ? '👤 Простой' : '👤 Профи';
   localStorage.setItem('mode', mode);
-  if (state.current) renderChart(/* re-render with new mode */ (() => {
+  if (state.current) {
     const m = state.models.find(x => x.name === state.current);
-    if (!m) return [];
-    let h = (m.years && state.selectedYear && m.years[state.selectedYear]) || [];
-    return sliceByPeriod(h, state.period);
-  })());
+    if (m) {
+      let h = (m.years && state.selectedYear && m.years[state.selectedYear]) || [];
+      renderChart(sliceByPeriod(h, state.period));
+    }
+  }
 }
 function initModeToggle() {
   const btn = $('mode-toggle');
@@ -422,7 +423,6 @@ function renderChart(history){
   const mins = history.map(h=>h.min_avg);
   const maxs = history.map(h=>h.max_avg);
   const mids = history.map(h => Math.round((h.min_avg + h.max_avg) / 2));
-  const simple = state.mode === 'simple';
 
   const gMin = ctx.createLinearGradient(0,0,0,400);
   gMin.addColorStop(0,"rgba(14,203,129,0.20)");
@@ -431,6 +431,7 @@ function renderChart(history){
   gMax.addColorStop(0,"rgba(246,70,93,0.20)");
   gMax.addColorStop(1,"rgba(246,70,93,0)");
 
+  // mid-линия всегда — и в профи, и в простом
   const datasets = [
     { label:"min_avg", data:mins, borderColor:"#0ecb81", backgroundColor:gMin,
       fill:true, tension:0.25, pointRadius: history.length === 1 ? 5 : 0, pointHoverRadius:5,
@@ -438,14 +439,10 @@ function renderChart(history){
     { label:"max_avg", data:maxs, borderColor:"#f6465d", backgroundColor:gMax,
       fill:true, tension:0.25, pointRadius: history.length === 1 ? 5 : 0, pointHoverRadius:5,
       pointHoverBackgroundColor:"#f6465d", pointHoverBorderColor:"#0b0e11", borderWidth:1.8 },
-  ];
-  if (!simple) {
-    datasets.push({
-      label:"mid_avg", data:mids, borderColor:"#f3ba2f", backgroundColor:"transparent",
+    { label:"mid_avg", data:mids, borderColor:"#f3ba2f", backgroundColor:"transparent",
       borderDash:[5,5], tension:0.25, pointRadius: history.length === 1 ? 4 : 0, pointHoverRadius:5,
-      pointHoverBackgroundColor:"#f3ba2f", pointHoverBorderColor:"#0b0e11", borderWidth:1.5
-    });
-  }
+      pointHoverBackgroundColor:"#f3ba2f", pointHoverBorderColor:"#0b0e11", borderWidth:1.5 },
+  ];
 
   state.chart = new Chart(ctx,{
     type:"line",
@@ -461,7 +458,14 @@ function renderChart(history){
           titleFont:{family:"JetBrains Mono, monospace", size:11},
           bodyFont:{family:"JetBrains Mono, monospace", size:12},
           padding:10, displayColors:true,
-          callbacks:{ label:(c)=>` ${c.dataset.label}: ${fmtFull(c.parsed.y)}` }
+          callbacks:{ label:(c)=>{
+            const simple = state.mode === 'simple';
+            let lbl = c.dataset.label;
+            if (simple) {
+              lbl = lbl === 'min_avg' ? 'Мин' : lbl === 'max_avg' ? 'Макс' : 'Середина рынка';
+            }
+            return ` ${lbl}: ${fmtFull(c.parsed.y)}`;
+          } }
         }
       },
       scales:{
@@ -474,7 +478,7 @@ function renderChart(history){
   });
 }
 
-/* ============ МОДАЛКА ТОП-5 ИЗМЕНЕНИЙ ============ */
+/* ============ МОДАЛКА ТОП-5 ============ */
 function showPriceChangesModal() {
   const modal = $('changes-modal');
   if (!modal) return;
@@ -578,7 +582,7 @@ function escapeHtml(s){
   ));
 }
 
-/* ============ ДОК / СВОРАЧИВАНИЕ ============ */
+/* ============ ДОК ============ */
 const dockedPanels = new Set(JSON.parse(localStorage.getItem('docked-panels') || '[]'));
 const PANEL_LABELS = {
   sidebar: { icon: '📊', name: 'Модели' },
@@ -603,6 +607,8 @@ function updateDock() {
     dock.appendChild(btn);
   }
   dock.style.display = dockedPanels.size ? 'flex' : 'none';
+  // Если все 3 панели свёрнуты — по центру экрана
+  dock.classList.toggle('centered', dockedPanels.size === 3);
 }
 function collapsePanel(panelId) {
   const panel = document.getElementById(panelId);
@@ -645,23 +651,55 @@ function restoreDockState() {
   updateDock();
 }
 
-/* ============ DRAG НОВОСТЕЙ ============ */
+/* ============ НОВОСТИ: DRAG + СБРОС === */
+function resetNewsPosition() {
+  const widget = $('news-widget');
+  if (!widget) return;
+  widget.style.left = '';
+  widget.style.top = '';
+  widget.style.right = '';
+  widget.style.bottom = '';
+  localStorage.removeItem('news-position');
+}
+
 function initNewsDrag() {
   const widget = $('news-widget');
   const handle = $('news-drag-handle');
   if (!widget || !handle) return;
 
+  // Добавляем кнопку сброса в news-head (если её нет)
+  const headActions = handle.querySelector('.news-head-actions');
+  if (headActions && !handle.querySelector('.news-reset')) {
+    const resetBtn = document.createElement('button');
+    resetBtn.className = 'news-reset';
+    resetBtn.title = 'Сбросить позицию (в правый нижний угол)';
+    resetBtn.textContent = '↺';
+    resetBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      resetNewsPosition();
+    });
+    headActions.insertBefore(resetBtn, headActions.firstChild);
+  }
+
+  // Восстановление позиции — только если сохранена и НЕ все панели открыты
+  // (либо если пользователь специально перетащил, но на мобильном вообще не тащим)
+  const isMobile = window.matchMedia('(max-width: 640px)').matches;
   const saved = JSON.parse(localStorage.getItem('news-position') || 'null');
-  if (saved && typeof saved.x === 'number' && typeof saved.y === 'number') {
+  if (!isMobile && saved && typeof saved.x === 'number' && typeof saved.y === 'number' && dockedPanels.size > 0) {
     widget.style.left = saved.x + 'px';
     widget.style.top = saved.y + 'px';
     widget.style.right = 'auto';
     widget.style.bottom = 'auto';
+  } else {
+    // По умолчанию — правый нижний угол (CSS right/bottom)
+    resetNewsPosition();
   }
+
+  if (isMobile) return; // на мобильном drag не нужен — виджет скрыт
 
   let dragging = false, startX = 0, startY = 0, origX = 0, origY = 0;
   handle.addEventListener('mousedown', (e) => {
-    if (e.target.closest('.news-toggle')) return;
+    if (e.target.closest('.news-toggle, .news-reset')) return;
     dragging = true;
     const rect = widget.getBoundingClientRect();
     startX = e.clientX;
@@ -700,6 +738,9 @@ function initNewsDrag() {
 
 /* ============ DRAG ГРАФИКА ============ */
 function initChartDrag() {
+  const isMobile = window.matchMedia('(max-width: 640px)').matches;
+  if (isMobile) return; // на мобильном не тащим
+
   const content = $('content');
   const handle = $('chart-drag-handle');
   if (!content || !handle) return;
@@ -740,6 +781,9 @@ function initChartDrag() {
 
 /* ============ RESIZERS ============ */
 function initResizers() {
+  const isMobile = window.matchMedia('(max-width: 980px)').matches;
+  if (isMobile) return;
+
   const resizer = $("resizer-vertical");
   const layout = $("layout");
   if (!resizer || !layout) return;
