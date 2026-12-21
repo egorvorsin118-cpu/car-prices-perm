@@ -7,10 +7,13 @@ const state = {
   deltas:{},
   favorites: new Set(JSON.parse(localStorage.getItem('favorites') || '[]')),
   news: [],
+  mode: localStorage.getItem('mode') || 'pro',
 };
 
 const $ = (id) => document.getElementById(id);
 const nf = new Intl.NumberFormat("ru-RU");
+const TZ = "Asia/Yekaterinburg"; // Пермь = UTC+5
+
 const fmtFull = (p) => p==null||!isFinite(p) ? "—" : nf.format(Math.round(p))+" ₽";
 function fmtCompact(p){
   if(p==null||!isFinite(p)) return "—";
@@ -26,6 +29,17 @@ function fmtPct(x){
 function deltaClass(x){
   if(x==null||!isFinite(x)||Math.abs(x)<0.005) return "flat";
   return x>0?"up":"down";
+}
+function fmtPermDate(date) {
+  try {
+    const d = new Date(date);
+    if (isNaN(d.getTime())) return date;
+    return d.toLocaleString("ru-RU", {
+      day: "2-digit", month: "2-digit",
+      hour: "2-digit", minute: "2-digit",
+      timeZone: TZ
+    });
+  } catch { return date; }
 }
 function sliceByPeriod(history, days){
   if(!days) return history;
@@ -79,6 +93,30 @@ function sparkline(history, color){
     return x.toFixed(1)+","+y.toFixed(1);
   }).join(" ");
   return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><polyline points="${pts}" fill="none" stroke="${color}" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
+}
+
+/* ============ РЕЖИМ ПРОФИ / ПРОСТОЙ ============ */
+function applyMode(mode) {
+  state.mode = mode;
+  document.body.classList.toggle('mode-simple', mode === 'simple');
+  document.body.classList.toggle('mode-pro', mode === 'pro');
+  const btn = $('mode-toggle');
+  if (btn) btn.textContent = mode === 'simple' ? '👤 Простой' : '👤 Профи';
+  localStorage.setItem('mode', mode);
+  if (state.current) renderChart(/* re-render with new mode */ (() => {
+    const m = state.models.find(x => x.name === state.current);
+    if (!m) return [];
+    let h = (m.years && state.selectedYear && m.years[state.selectedYear]) || [];
+    return sliceByPeriod(h, state.period);
+  })());
+}
+function initModeToggle() {
+  const btn = $('mode-toggle');
+  if (!btn) return;
+  btn.addEventListener('click', () => {
+    applyMode(state.mode === 'pro' ? 'simple' : 'pro');
+  });
+  applyMode(state.mode);
 }
 
 /* ============ ИЗБРАННОЕ ============ */
@@ -146,8 +184,8 @@ async function load(){
     const delta = best ? getYearDelta(best.history) : null;
     state.deltas[m.name] = delta ? { ...delta, year: best.year } : null;
   }
-  const dt = new Date(state.data.generated_at);
-  $("updated").textContent = dt.toLocaleString("ru-RU",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
+
+  $("updated").textContent = fmtPermDate(state.data.generated_at);
   $("count").textContent = state.models.length;
 
   populateBrandSelect();
@@ -187,6 +225,7 @@ async function load(){
   });
 
   loadNews();
+  showPriceChangesModal();
 }
 
 /* ============ ТИКЕР ============ */
@@ -209,7 +248,7 @@ function renderTicker(){
   track.innerHTML = items.join("") + items.join("");
 }
 
-/* ============ СПИСОК МОДЕЛЕЙ (плитки) ============ */
+/* ============ СПИСОК МОДЕЛЕЙ ============ */
 function renderModelList(){
   const list = $("model-list");
   list.innerHTML = "";
@@ -311,7 +350,6 @@ function selectModel(name, fromUser = false){
     };
   }
 
-  // Если пользователь кликнул и график скрыт — разворачиваем
   if (fromUser && dockedPanels.has('content')) {
     expandPanel('content');
     setTimeout(() => {
@@ -384,6 +422,7 @@ function renderChart(history){
   const mins = history.map(h=>h.min_avg);
   const maxs = history.map(h=>h.max_avg);
   const mids = history.map(h => Math.round((h.min_avg + h.max_avg) / 2));
+  const simple = state.mode === 'simple';
 
   const gMin = ctx.createLinearGradient(0,0,0,400);
   gMin.addColorStop(0,"rgba(14,203,129,0.20)");
@@ -392,19 +431,25 @@ function renderChart(history){
   gMax.addColorStop(0,"rgba(246,70,93,0.20)");
   gMax.addColorStop(1,"rgba(246,70,93,0)");
 
+  const datasets = [
+    { label:"min_avg", data:mins, borderColor:"#0ecb81", backgroundColor:gMin,
+      fill:true, tension:0.25, pointRadius: history.length === 1 ? 5 : 0, pointHoverRadius:5,
+      pointHoverBackgroundColor:"#0ecb81", pointHoverBorderColor:"#0b0e11", borderWidth:1.8 },
+    { label:"max_avg", data:maxs, borderColor:"#f6465d", backgroundColor:gMax,
+      fill:true, tension:0.25, pointRadius: history.length === 1 ? 5 : 0, pointHoverRadius:5,
+      pointHoverBackgroundColor:"#f6465d", pointHoverBorderColor:"#0b0e11", borderWidth:1.8 },
+  ];
+  if (!simple) {
+    datasets.push({
+      label:"mid_avg", data:mids, borderColor:"#f3ba2f", backgroundColor:"transparent",
+      borderDash:[5,5], tension:0.25, pointRadius: history.length === 1 ? 4 : 0, pointHoverRadius:5,
+      pointHoverBackgroundColor:"#f3ba2f", pointHoverBorderColor:"#0b0e11", borderWidth:1.5
+    });
+  }
+
   state.chart = new Chart(ctx,{
     type:"line",
-    data:{ labels, datasets:[
-      { label:"min_avg", data:mins, borderColor:"#0ecb81", backgroundColor:gMin,
-        fill:true, tension:0.25, pointRadius: history.length === 1 ? 5 : 0, pointHoverRadius:5,
-        pointHoverBackgroundColor:"#0ecb81", pointHoverBorderColor:"#0b0e11", borderWidth:1.8 },
-      { label:"max_avg", data:maxs, borderColor:"#f6465d", backgroundColor:gMax,
-        fill:true, tension:0.25, pointRadius: history.length === 1 ? 5 : 0, pointHoverRadius:5,
-        pointHoverBackgroundColor:"#f6465d", pointHoverBorderColor:"#0b0e11", borderWidth:1.8 },
-      { label:"mid_avg", data:mids, borderColor:"#f3ba2f", backgroundColor:"transparent",
-        borderDash:[5,5], tension:0.25, pointRadius: history.length === 1 ? 4 : 0, pointHoverRadius:5,
-        pointHoverBackgroundColor:"#f3ba2f", pointHoverBorderColor:"#0b0e11", borderWidth:1.5 }
-    ]},
+    data:{ labels, datasets },
     options:{
       responsive:true, maintainAspectRatio:false, animation:{duration:300},
       interaction:{mode:"index", intersect:false},
@@ -429,6 +474,68 @@ function renderChart(history){
   });
 }
 
+/* ============ МОДАЛКА ТОП-5 ИЗМЕНЕНИЙ ============ */
+function showPriceChangesModal() {
+  const modal = $('changes-modal');
+  if (!modal) return;
+  const today = new Date().toISOString().slice(0, 10);
+  const lastSeen = localStorage.getItem('price-changes-seen');
+  if (lastSeen === today) return;
+
+  const withDelta = state.models
+    .map(m => ({
+      name: m.name,
+      mark: m.mark || '',
+      year: state.deltas[m.name]?.year,
+      delta: state.deltas[m.name],
+      best: getBestYearData(m),
+    }))
+    .filter(x => x.delta && x.delta.pct != null && Math.abs(x.delta.pct) >= 0.1);
+
+  if (withDelta.length < 3) return;
+
+  const sorted = withDelta.slice().sort((a, b) => Math.abs(b.delta.pct) - Math.abs(a.delta.pct));
+  const top5 = sorted.slice(0, 5);
+
+  const dates = [...new Set(top5.flatMap(x => [x.delta.from, x.delta.to]))].sort();
+  const sub = $('changes-modal-sub');
+  if (sub) sub.textContent = `За период ${dates[0]} → ${dates[dates.length-1]}`;
+
+  const body = $('changes-modal-body');
+  if (body) {
+    body.innerHTML = top5.map((x, i) => {
+      const cls = x.delta.pct > 0 ? 'up' : 'down';
+      const arrow = x.delta.pct > 0 ? '▲' : '▼';
+      const price = x.best?.data;
+      const priceStr = price ? `${fmtCompact(price.min_avg)} – ${fmtCompact(price.max_avg)}` : '—';
+      return `<div class="change-item" data-name="${escapeHtml(x.name)}">
+        <div class="change-rank">#${i+1}</div>
+        <div class="change-name">${escapeHtml(x.name)}<small>${x.year ? x.year + ' год' : ''}</small></div>
+        <div class="change-price">${priceStr}</div>
+        <div class="change-pct ${cls}">${arrow} ${fmtPct(x.delta.pct)}</div>
+      </div>`;
+    }).join("");
+  }
+
+  modal.classList.add('open');
+
+  const close = () => {
+    modal.classList.remove('open');
+    localStorage.setItem('price-changes-seen', today);
+  };
+  $('changes-modal-close').onclick = close;
+  $('changes-modal-ok').onclick = close;
+  modal.addEventListener('click', (e) => {
+    if (e.target === modal) close();
+  });
+  document.querySelectorAll('.change-item').forEach(el => {
+    el.addEventListener('click', () => {
+      const name = el.dataset.name;
+      if (name) { close(); selectModel(name, true); }
+    });
+  });
+}
+
 /* ============ НОВОСТИ ============ */
 async function loadNews(){
   try {
@@ -440,7 +547,6 @@ async function loadNews(){
     state.news = [];
   }
   renderNewsWidget();
-  renderNewsModal();
 }
 function renderNewsWidget(){
   const body = $("news-body");
@@ -458,47 +564,18 @@ function renderNewsWidget(){
     </a>`;
   }).join("");
 }
-function renderNewsModal(){
-  const body = $("news-modal-body");
-  if (!body) return;
-  const items = state.news;
-  if (!items.length) {
-    body.innerHTML = `<div class="news-loading">Новостей пока нет</div>`;
-    return;
-  }
-  body.innerHTML = items.map(it => {
-    const dt = parseNewsDate(it.published);
-    return `<a class="news-item" href="${it.link}" target="_blank" rel="noopener">
-      <span class="news-item-title">${escapeHtml(it.title)}</span>
-      <span class="news-item-meta">${it.source || ""} · ${dt}</span>
-    </a>`;
-  }).join("");
-}
 function parseNewsDate(s){
   if (!s) return "";
   try {
     const d = new Date(s);
     if (isNaN(d.getTime())) return s.slice(0, 16);
-    return d.toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+    return d.toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: TZ });
   } catch { return ""; }
 }
 function escapeHtml(s){
   return String(s).replace(/[&<>"']/g, c => (
     { '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]
   ));
-}
-
-/* ============ МОДАЛКА НОВОСТЕЙ ============ */
-function initNewsModal(){
-  const btn = $("btn-news-full");
-  const modal = $("news-modal");
-  const close = $("news-modal-close");
-  if (!btn || !modal) return;
-  btn.addEventListener("click", () => modal.classList.add("open"));
-  close?.addEventListener("click", () => modal.classList.remove("open"));
-  modal.addEventListener("click", (e) => {
-    if (e.target === modal) modal.classList.remove("open");
-  });
 }
 
 /* ============ ДОК / СВОРАЧИВАНИЕ ============ */
@@ -732,9 +809,9 @@ document.querySelectorAll('[data-collapse]').forEach(btn => {
   });
 });
 
+initModeToggle();
 restoreDockState();
 initResizers();
-initNewsModal();
 initNewsDrag();
 initChartDrag();
 load();
