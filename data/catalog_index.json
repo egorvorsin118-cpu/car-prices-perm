@@ -1,31 +1,31 @@
 {
-  "generated_at": "2026-12-20T15:08:34.109Z",
+  "generated_at": "2026-12-21T12:20:48.532Z",
   "region": "perm",
-  "total": 7221,
+  "total": 7132,
   "marks": [
     {
       "id": "lada",
-      "count": 1346
+      "count": 1298
     },
     {
       "id": "toyota",
-      "count": 454
+      "count": 451
     },
     {
       "id": "haval",
-      "count": 379
+      "count": 386
     },
     {
       "id": "kia",
-      "count": 357
+      "count": 358
     },
     {
       "id": "volkswagen",
-      "count": 327
+      "count": 325
     },
     {
       "id": "hyundai",
-      "count": 294
+      "count": 289
     },
     {
       "id": "renault",
@@ -33,39 +33,39 @@
     },
     {
       "id": "chevrolet",
-      "count": 226
+      "count": 224
     },
     {
       "id": "nissan",
-      "count": 214
+      "count": 216
     },
     {
       "id": "bmw",
-      "count": 204
-    },
-    {
-      "id": "geely",
-      "count": 202
+      "count": 206
     },
     {
       "id": "changan",
-      "count": 195
+      "count": 194
+    },
+    {
+      "id": "geely",
+      "count": 192
     },
     {
       "id": "ford",
       "count": 187
     },
     {
-      "id": "tenet",
-      "count": 168
+      "id": "opel",
+      "count": 151
     },
     {
       "id": "skoda",
       "count": 151
     },
     {
-      "id": "opel",
-      "count": 150
+      "id": "tenet",
+      "count": 147
     },
     {
       "id": "mitsubishi",
@@ -73,71 +73,71 @@
     },
     {
       "id": "mercedesbenz",
-      "count": 130
+      "count": 133
     },
     {
       "id": "audi",
-      "count": 126
-    },
-    {
-      "id": "belgee",
-      "count": 126
+      "count": 127
     },
     {
       "id": "mazda",
-      "count": 119
+      "count": 117
+    },
+    {
+      "id": "belgee",
+      "count": 115
     },
     {
       "id": "lexus",
-      "count": 106
+      "count": 105
     },
     {
       "id": "honda",
-      "count": 94
+      "count": 96
     },
     {
       "id": "chery",
-      "count": 79
+      "count": 80
     },
     {
       "id": "porsche",
-      "count": 65
+      "count": 66
     },
     {
       "id": "peugeot",
-      "count": 63
+      "count": 65
     },
     {
       "id": "gac",
-      "count": 54
+      "count": 55
     },
     {
       "id": "tank",
       "count": 54
     },
     {
-      "id": "subaru",
-      "count": 51
-    },
-    {
       "id": "daewoo",
-      "count": 50
+      "count": 51
     },
     {
       "id": "suzuki",
       "count": 50
     },
     {
+      "id": "subaru",
+      "count": 49
+    },
+    {
       "id": "landrover",
-      "count": 48
+      "count": 46
     },
     {
       "id": "tenetplus",
-      "count": 44
+      "count": 43
     },
     {
       "id": "sollers",
-      "count": 39
+      "count": 38
     },
     {
       "id": "evolute",
@@ -145,19 +145,19 @@
     },
     {
       "id": "volvo",
-      "count": 37
+      "count": 36
     },
     {
       "id": "citroen",
       "count": 34
     },
     {
-      "id": "voyah",
+      "id": "infiniti",
       "count": 29
     },
     {
-      "id": "infiniti",
-      "count": 28
+      "id": "voyah",
+      "count": 29
     },
     {
       "id": "exeed",
@@ -185,15 +185,11 @@
     },
     {
       "id": "cadillac",
-      "count": 14
-    },
-    {
-      "id": "omoda",
       "count": 13
     },
     {
       "id": "greatwall",
-      "count": 12
+      "count": 13
     },
     {
       "id": "jac",
@@ -201,6 +197,10 @@
     },
     {
       "id": "jaguar",
+      "count": 12
+    },
+    {
+      "id": "omoda",
       "count": 12
     },
     {
@@ -236,10 +236,6 @@
       "count": 6
     },
     {
-      "id": "nordcross",
-      "count": 6
-    },
-    {
       "id": "ravon",
       "count": 6
     },
@@ -252,7 +248,7 @@
       "count": 5
     },
     {
-      "id": "jetour",
+      "id": "nordcross",
       "count": 5
     },
     {
@@ -309,6 +305,10 @@
     },
     {
       "id": "jaecoo",
+      "count": 3
+    },
+    {
+      "id": "jetour",
       "count": 3
     },
     {
