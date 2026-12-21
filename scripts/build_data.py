@@ -1,9 +1,6 @@
 #!/usr/bin/env python3
-"""build_data.py v3 — пересборка data.json и каталога.
-
-Изменения v3:
-  - load_existing_data пропускает записи с датой не-ISO формата
-    (например, "acura", "lada", которые остались от старой v1)
+"""build_data.py v4 — собирает data.json из прогонов catalog_YYYY-MM-DD.json.
+   Каталог (catalog_index.json + catalog_<марка>.json) удалён.
 """
 import json, glob, os, re
 from collections import defaultdict
@@ -12,7 +9,6 @@ from datetime import datetime, timezone
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA_DIR = os.path.join(BASE_DIR, "data")
 OUT_DATA = os.path.join(DATA_DIR, "data.json")
-OUT_INDEX = os.path.join(DATA_DIR, "catalog_index.json")
 RUNS_DIR = os.path.join(DATA_DIR, "runs")
 
 DATE_RE = re.compile(r'^catalog_(\d{4}-\d{2}-\d{2})\.json$')
@@ -41,7 +37,7 @@ def load_existing_data():
         for year, hist in (m.get("years") or {}).items():
             for h in hist:
                 date = h.get("date") or ""
-                if not ISO_DATE_RE.match(date):        # <-- ключевое изменение
+                if not ISO_DATE_RE.match(date):
                     skipped += 1
                     continue
                 grid[name][str(year)][date] = {
@@ -54,11 +50,13 @@ def load_existing_data():
 
 
 def iter_catalog_files():
+    """Возвращает (filename, data) для всех catalog_YYYY-MM-DD.json (прогоны)."""
     files = glob.glob(os.path.join(DATA_DIR, "catalog_*.json"))
     files += glob.glob(os.path.join(RUNS_DIR, "catalog_*.json"))
     for path in sorted(files):
         base = os.path.basename(path)
-        if "index" in base or "checkpoint" in base:
+        # Только файлы с датой в имени — это прогоны
+        if not DATE_RE.match(base):
             continue
         try:
             with open(path, encoding="utf-8") as f:
@@ -92,8 +90,6 @@ def main():
     files = list(iter_catalog_files())
     files.sort(key=lambda x: x[0])
 
-    latest_offers = None
-    latest_meta = None
     n_runs = 0
     for fname, data in files:
         n_runs += 1
@@ -103,13 +99,6 @@ def main():
             date_str = FALLBACK_DATE
         offers = data.get("offers") or []
         process_offers(offers, date_str, grid, meta)
-        if latest_offers is None or date_str > (latest_meta["date"] if latest_meta else ""):
-            latest_offers = offers
-            latest_meta = {
-                "date": date_str,
-                "generated_at": data.get("generated_at"),
-                "region": data.get("region", "perm"),
-            }
 
     models_out = []
     for name in sorted(grid):
@@ -128,43 +117,7 @@ def main():
             "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "models": models_out,
         }, f, ensure_ascii=False, indent=2)
-    print(f"✅ data.json: {len(models_out)} моделей · файлов: {n_runs}")
-
-    if not latest_offers:
-        print("⚠️ Нет офферов для каталога")
-        return
-
-    by_mark = defaultdict(list)
-    for o in latest_offers:
-        mark = (o.get("mark") or "").strip()
-        if not mark:
-            continue
-        mark_id = re.sub(r'[^a-z0-9]', '', mark.lower())
-        if not mark_id:
-            continue
-        by_mark[mark_id].append(o)
-
-    marks_summary = []
-    for mid, moffers in by_mark.items():
-        with open(os.path.join(DATA_DIR, f"catalog_{mid}.json"), "w", encoding="utf-8") as f:
-            json.dump({
-                "mark": mid,
-                "count": len(moffers),
-                "date": latest_meta["date"],
-                "generated_at": latest_meta.get("generated_at"),
-                "offers": moffers,
-            }, f, ensure_ascii=False)
-        marks_summary.append({"id": mid, "count": len(moffers)})
-
-    marks_summary.sort(key=lambda x: -x["count"])
-    with open(OUT_INDEX, "w", encoding="utf-8") as f:
-        json.dump({
-            "generated_at": latest_meta.get("generated_at") or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-            "region": latest_meta.get("region", "perm"),
-            "total": len(latest_offers),
-            "marks": marks_summary,
-        }, f, ensure_ascii=False, indent=2)
-    print(f"✅ catalog_index.json: {len(marks_summary)} марок, {len(latest_offers)} офферов")
+    print(f"✅ data.json: {len(models_out)} моделей · прогонов: {n_runs}")
 
 
 if __name__ == "__main__":
