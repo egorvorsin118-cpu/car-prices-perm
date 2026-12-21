@@ -1193,3 +1193,277 @@ body.mode-simple .sort-tabs button[data-sort="delta-asc"] {
   .dock-btn { padding: 7px 12px; font-size: 11px; }
   .dock-icon { font-size: 13px; }
 }
+/* ==========================================
+   ПРАВКИ 21.12 — плавающие окна графиков
+   ========================================== */
+
+/* === Убираем рамку с контента === */
+.content { border: none !important; }
+
+/* === Контейнер для окон === */
+.charts-area {
+  position: relative;
+  overflow: hidden;
+  min-height: calc(100vh - 52px);
+  background: var(--bg);
+}
+body.no-sidebar .charts-area { /* sidebar скрыт — вся ширина */ }
+
+/* Заглушка "кликните модель" */
+.charts-empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 1;
+}
+.charts-empty.hidden { display: none; }
+.charts-empty-inner {
+  text-align: center;
+  color: var(--text-mute);
+  font-family: var(--mono);
+}
+.charts-empty-icon { font-size: 48px; opacity: .35; margin-bottom: 12px; }
+.charts-empty-title { font-size: 15px; color: var(--text-dim); font-weight: 600; margin-bottom: 6px; }
+.charts-empty-sub { font-size: 11.5px; }
+
+/* === ОКНО ГРАФИКА === */
+.chart-window {
+  position: absolute;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+  display: flex;
+  flex-direction: column;
+  min-width: 380px;
+  min-height: 260px;
+  overflow: hidden;
+  z-index: 10;
+  transition: box-shadow .15s, border-color .15s;
+}
+.chart-window.active {
+  border-color: var(--accent);
+  box-shadow: 0 12px 40px rgba(41, 98, 255, 0.25);
+}
+
+.chart-window-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  background: var(--panel-2);
+  border-bottom: 1px solid var(--border);
+  cursor: move;
+  user-select: none;
+  flex-shrink: 0;
+}
+.chart-window-header .win-title {
+  flex: 1;
+  min-width: 0;
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chart-window-header .win-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.win-btn {
+  background: transparent;
+  border: 1px solid var(--border-hi);
+  color: var(--text-dim);
+  width: 22px;
+  height: 22px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 13px;
+  line-height: 1;
+  padding: 0;
+  font-family: var(--mono);
+  transition: all .15s;
+}
+.win-btn:hover { color: var(--text); border-color: var(--accent); }
+.win-btn.win-close:hover { color: var(--down); border-color: var(--down); }
+.win-btn.win-close { font-size: 16px; }
+
+.chart-window-header .year-select {
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--border);
+  padding: 4px 8px;
+  border-radius: 5px;
+  font-family: var(--mono);
+  font-size: 11px;
+  outline: none;
+  cursor: pointer;
+}
+.chart-window-header .period-tabs {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  overflow: hidden;
+  background: var(--panel);
+}
+.chart-window-header .period-tabs button {
+  background: transparent;
+  color: var(--text-dim);
+  border: none;
+  padding: 4px 8px;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all .12s;
+  border-right: 1px solid var(--border);
+}
+.chart-window-header .period-tabs button:last-child { border-right: none; }
+.chart-window-header .period-tabs button:hover { color: var(--text); }
+.chart-window-header .period-tabs button.active {
+  background: var(--panel-2);
+  color: var(--up);
+}
+
+.chart-window-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 10px 12px;
+  gap: 8px;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.win-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  flex-shrink: 0;
+}
+.win-metrics .metric {
+  padding: 6px 8px;
+  border-radius: 6px;
+}
+.win-metrics .metric-label { font-size: 9px; margin-bottom: 3px; }
+.win-metrics .metric-value { font-size: 14px; }
+.win-metrics .metric-delta { font-size: 10px; margin-top: 2px; }
+
+/* Простой режим внутри окна */
+body.mode-simple .win-metrics { grid-template-columns: repeat(2, 1fr); }
+body.mode-simple .win-metrics .pro-only-metric { display: none; }
+
+.chart-window .chart-wrap {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  padding: 0;
+  box-shadow: none;
+}
+.chart-window .chart-wrap canvas {
+  display: block;
+}
+
+/* === Ручки ресайза === */
+.resize-handle {
+  position: absolute;
+  z-index: 5;
+}
+.resize-handle-n  { top: 0;    left: 12px; right: 12px; height: 5px; cursor: ns-resize; }
+.resize-handle-s  { bottom: 0; left: 12px; right: 12px; height: 5px; cursor: ns-resize; }
+.resize-handle-e  { right: 0;  top: 12px; bottom: 12px; width: 5px; cursor: ew-resize; }
+.resize-handle-w  { left: 0;   top: 12px; bottom: 12px; width: 5px; cursor: ew-resize; }
+.resize-handle-nw { top: 0;    left: 0;  width: 12px; height: 12px; cursor: nwse-resize; }
+.resize-handle-ne { top: 0;    right: 0; width: 12px; height: 12px; cursor: nesw-resize; }
+.resize-handle-sw { bottom: 0; left: 0;  width: 12px; height: 12px; cursor: nesw-resize; }
+.resize-handle-se { bottom: 0; right: 0; width: 12px; height: 12px; cursor: nwse-resize; }
+
+/* Угловая ручка чуть заметнее при hover */
+.resize-handle-se:hover,
+.resize-handle-sw:hover,
+.resize-handle-nw:hover,
+.resize-handle-ne:hover {
+  background: rgba(41, 98, 255, 0.35);
+}
+
+/* === НОВОСТИ — фикс в правом нижнем углу, без drag === */
+.news-widget {
+  position: fixed !important;
+  right: 20px !important;
+  bottom: 20px !important;
+  left: auto !important;
+  top: auto !important;
+  width: 340px !important;
+  max-height: 420px;
+  z-index: 60;
+}
+.news-head { cursor: default !important; }
+.news-reset { display: none !important; }
+.news-widget.collapsed {
+  width: 200px !important;
+  max-height: 42px;
+}
+.news-widget.collapsed .news-body { display: none; }
+
+/* === Убираем центрирование дока (всегда справа сверху) === */
+.dock,
+.dock.centered {
+  position: fixed !important;
+  top: 62px !important;
+  right: 20px !important;
+  left: auto !important;
+  bottom: auto !important;
+  transform: none !important;
+  display: none;
+  flex-direction: row !important;
+  gap: 8px;
+  z-index: 100;
+}
+
+/* === Мобильная версия окон === */
+@media (max-width: 980px) {
+  .charts-area {
+    min-height: auto;
+    overflow: visible;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .chart-window {
+    position: static !important;
+    left: auto !important;
+    top: auto !important;
+    width: 100% !important;
+    height: auto !important;
+    min-height: 420px;
+    transform: none !important;
+  }
+  .chart-window-header { cursor: default; }
+  .resize-handle { display: none !important; }
+  .win-btn.win-close { display: inline-flex; }
+  .chart-window-header .period-tabs { display: none; }
+  .win-metrics { grid-template-columns: repeat(2, 1fr) !important; }
+  .chart-window .chart-wrap { height: 260px; }
+  .charts-empty { display: none; }
+}
+
+@media (max-width: 640px) {
+  .news-widget { display: none !important; }
+  .chart-window-header .year-select { display: none; }
+  .win-metrics { grid-template-columns: 1fr 1fr !important; }
+  .win-metrics .metric-value { font-size: 12px; }
+  .chart-window .chart-wrap { height: 220px; }
+}
+
+/* Убираем старую рамку .content если где-то осталась */
+.content:hover { border-color: transparent !important; }
