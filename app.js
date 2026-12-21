@@ -111,7 +111,6 @@ function populateBrandSelect() {
     const diff = brandCount.get(b) - brandCount.get(a);
     return diff !== 0 ? diff : a.localeCompare(b, "ru");
   });
-  // Без "(N моделей)"
   brandSel.innerHTML = `<option value="">Все марки</option>`;
   for (const b of brands) {
     const opt = document.createElement("option");
@@ -154,6 +153,7 @@ async function load(){
   populateBrandSelect();
   updateFavoritesTab();
   renderTicker();
+  renderModelList();
 
   const searchEl = $("model-search");
   if (searchEl) {
@@ -174,7 +174,6 @@ async function load(){
   const firstWithData = state.models.find(m => getBestYearData(m));
   if (firstWithData) selectModel(firstWithData.name);
   else {
-    renderModelList();
     $("model-list").innerHTML = `<div class="loading">В data.json нет моделей с данными</div>`;
   }
 
@@ -210,7 +209,7 @@ function renderTicker(){
   track.innerHTML = items.join("") + items.join("");
 }
 
-/* ============ СПИСОК МОДЕЛЕЙ ============ */
+/* ============ СПИСОК МОДЕЛЕЙ (плитки) ============ */
 function renderModelList(){
   const list = $("model-list");
   list.innerHTML = "";
@@ -276,17 +275,18 @@ function renderModelList(){
       <div class="spark">${best ? sparkline(best.history.slice(-30), sparkColor) : ""}</div>
     `;
     row.querySelector(".star").addEventListener("click", (e) => toggleFavorite(m.name, e));
-    row.addEventListener("click",()=>selectModel(m.name));
+    row.addEventListener("click", () => selectModel(m.name, true));
     list.appendChild(row);
   });
 }
 
 /* ============ МОДЕЛЬ ============ */
-function selectModel(name){
+function selectModel(name, fromUser = false){
   state.current = name;
   document.querySelectorAll(".model-row").forEach(r=>{
     r.classList.toggle("active", r.dataset.name===name);
   });
+
   const model = state.models.find(m => m.name === name);
   const yearSelect = $("year-select");
   if (yearSelect) {
@@ -310,7 +310,17 @@ function selectModel(name){
       renderAsset();
     };
   }
-  renderAsset();
+
+  // Если пользователь кликнул и график скрыт — разворачиваем
+  if (fromUser && dockedPanels.has('content')) {
+    expandPanel('content');
+    setTimeout(() => {
+      renderAsset();
+      if (state.chart) state.chart.resize();
+    }, 460);
+  } else {
+    renderAsset();
+  }
 }
 
 function renderAsset(){
@@ -491,7 +501,7 @@ function initNewsModal(){
   });
 }
 
-/* ============ ДОК / СВОРАЧИВАНИЕ ПАНЕЛЕЙ ============ */
+/* ============ ДОК / СВОРАЧИВАНИЕ ============ */
 const dockedPanels = new Set(JSON.parse(localStorage.getItem('docked-panels') || '[]'));
 const PANEL_LABELS = {
   sidebar: { icon: '📊', name: 'Модели' },
@@ -502,7 +512,6 @@ const PANEL_LABELS = {
 function saveDockedPanels() {
   localStorage.setItem('docked-panels', JSON.stringify([...dockedPanels]));
 }
-
 function updateDock() {
   const dock = $('dock');
   if (!dock) return;
@@ -518,7 +527,6 @@ function updateDock() {
   }
   dock.style.display = dockedPanels.size ? 'flex' : 'none';
 }
-
 function collapsePanel(panelId) {
   const panel = document.getElementById(panelId);
   if (!panel || dockedPanels.has(panelId)) return;
@@ -534,12 +542,11 @@ function collapsePanel(panelId) {
     if (state.chart) state.chart.resize();
   }, 320);
 }
-
 function expandPanel(panelId) {
   const panel = document.getElementById(panelId);
   if (!panel) return;
   panel.style.display = '';
-  panel.offsetHeight; // force reflow
+  panel.offsetHeight;
   panel.classList.add('expanding');
   setTimeout(() => {
     panel.classList.remove('expanding');
@@ -551,7 +558,6 @@ function expandPanel(panelId) {
   if (panelId === 'sidebar') document.body.classList.remove('no-sidebar');
   if (panelId === 'content') document.body.classList.remove('no-content');
 }
-
 function restoreDockState() {
   for (const id of dockedPanels) {
     const panel = document.getElementById(id);
@@ -605,7 +611,6 @@ function initNewsDrag() {
     localStorage.setItem('news-position', JSON.stringify({ x: rect.left, y: rect.top }));
   });
 
-  // Сворачивание в док
   const toggle = $('news-toggle');
   if (toggle) {
     toggle.addEventListener('click', (e) => {
@@ -719,7 +724,7 @@ function initResizers() {
   });
 }
 
-/* ============ ИНИЦИАЛИЗАЦИЯ ============ */
+/* ============ INIT ============ */
 document.querySelectorAll('[data-collapse]').forEach(btn => {
   btn.addEventListener('click', (e) => {
     e.stopPropagation();
