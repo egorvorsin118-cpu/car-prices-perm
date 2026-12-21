@@ -12,7 +12,7 @@ const state = {
 
 const $ = (id) => document.getElementById(id);
 const nf = new Intl.NumberFormat("ru-RU");
-const TZ = "Asia/Yekaterinburg";
+const TZ_OFFSET_HOURS = 2; // +2 часа к тому, что показывается
 
 const fmtFull = (p) => p==null||!isFinite(p) ? "—" : nf.format(Math.round(p))+" ₽";
 function fmtCompact(p){
@@ -30,14 +30,16 @@ function deltaClass(x){
   if(x==null||!isFinite(x)||Math.abs(x)<0.005) return "flat";
   return x>0?"up":"down";
 }
+// Время +2 часа (Пермь/Екатеринбург)
 function fmtPermDate(date) {
   try {
     const d = new Date(date);
     if (isNaN(d.getTime())) return date;
-    return d.toLocaleString("ru-RU", {
+    const d2 = new Date(d.getTime() + TZ_OFFSET_HOURS * 3600 * 1000);
+    return d2.toLocaleString("ru-RU", {
       day: "2-digit", month: "2-digit",
       hour: "2-digit", minute: "2-digit",
-      timeZone: TZ
+      timeZone: "UTC"
     });
   } catch { return date; }
 }
@@ -187,7 +189,8 @@ async function load(){
   }
 
   $("updated").textContent = fmtPermDate(state.data.generated_at);
-  $("count").textContent = state.models.length;
+  const countEl = $("count");
+  if (countEl) countEl.textContent = state.models.length;
 
   populateBrandSelect();
   updateFavoritesTab();
@@ -263,7 +266,8 @@ function renderModelList(){
     models = models.filter(m => state.favorites.has(m.name));
   }
 
-  $("count").textContent = models.length;
+  const countEl = $("count");
+  if (countEl) countEl.textContent = models.length;
 
   if (!models.length) {
     list.innerHTML = `<div class="loading">${state.sortMode === 'favorites' ? 'Нет избранных моделей' : 'Ничего не найдено'}</div>`;
@@ -431,7 +435,6 @@ function renderChart(history){
   gMax.addColorStop(0,"rgba(246,70,93,0.20)");
   gMax.addColorStop(1,"rgba(246,70,93,0)");
 
-  // mid-линия всегда — и в профи, и в простом
   const datasets = [
     { label:"min_avg", data:mins, borderColor:"#0ecb81", backgroundColor:gMin,
       fill:true, tension:0.25, pointRadius: history.length === 1 ? 5 : 0, pointHoverRadius:5,
@@ -573,7 +576,8 @@ function parseNewsDate(s){
   try {
     const d = new Date(s);
     if (isNaN(d.getTime())) return s.slice(0, 16);
-    return d.toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: TZ });
+    const d2 = new Date(d.getTime() + TZ_OFFSET_HOURS * 3600 * 1000);
+    return d2.toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
   } catch { return ""; }
 }
 function escapeHtml(s){
@@ -582,13 +586,14 @@ function escapeHtml(s){
   ));
 }
 
-/* ============ ДОК ============ */
+/* ============ ДОК (только Модели и График) ============ */
 const dockedPanels = new Set(JSON.parse(localStorage.getItem('docked-panels') || '[]'));
 const PANEL_LABELS = {
   sidebar: { icon: '📊', name: 'Модели' },
   content: { icon: '📈', name: 'График' },
-  'news-widget': { icon: '📰', name: 'Новости' },
 };
+// Новости в доке больше не участвуют — убираем из сохранённого состояния
+dockedPanels.delete('news-widget');
 
 function saveDockedPanels() {
   localStorage.setItem('docked-panels', JSON.stringify([...dockedPanels]));
@@ -598,6 +603,7 @@ function updateDock() {
   if (!dock) return;
   dock.innerHTML = '';
   for (const id of dockedPanels) {
+    if (id === 'news-widget') continue; // новости — никогда в док
     const info = PANEL_LABELS[id] || { icon: '📄', name: id };
     const btn = document.createElement('button');
     btn.className = 'dock-btn';
@@ -606,9 +612,9 @@ function updateDock() {
     btn.addEventListener('click', () => expandPanel(id));
     dock.appendChild(btn);
   }
-  dock.style.display = dockedPanels.size ? 'flex' : 'none';
-  // Если все 3 панели свёрнуты — по центру экрана
-  dock.classList.toggle('centered', dockedPanels.size === 3);
+  dock.style.display = dockedPanels.size > 0 ? 'flex' : 'none';
+  // Центрирование больше не нужно — dock всегда справа сверху
+  dock.classList.remove('centered');
 }
 function collapsePanel(panelId) {
   const panel = document.getElementById(panelId);
@@ -643,6 +649,7 @@ function expandPanel(panelId) {
 }
 function restoreDockState() {
   for (const id of dockedPanels) {
+    if (id === 'news-widget') continue;
     const panel = document.getElementById(id);
     if (panel) panel.style.display = 'none';
     if (id === 'sidebar') document.body.classList.add('no-sidebar');
@@ -651,7 +658,7 @@ function restoreDockState() {
   updateDock();
 }
 
-/* ============ НОВОСТИ: DRAG + СБРОС === */
+/* ============ НОВОСТИ: DRAG + СБРОС + COLLAPSED ============ */
 function resetNewsPosition() {
   const widget = $('news-widget');
   if (!widget) return;
@@ -667,12 +674,11 @@ function initNewsDrag() {
   const handle = $('news-drag-handle');
   if (!widget || !handle) return;
 
-  // Добавляем кнопку сброса в news-head (если её нет)
   const headActions = handle.querySelector('.news-head-actions');
   if (headActions && !handle.querySelector('.news-reset')) {
     const resetBtn = document.createElement('button');
     resetBtn.className = 'news-reset';
-    resetBtn.title = 'Сбросить позицию (в правый нижний угол)';
+    resetBtn.title = 'Сбросить позицию';
     resetBtn.textContent = '↺';
     resetBtn.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -681,8 +687,6 @@ function initNewsDrag() {
     headActions.insertBefore(resetBtn, headActions.firstChild);
   }
 
-  // Восстановление позиции — только если сохранена и НЕ все панели открыты
-  // (либо если пользователь специально перетащил, но на мобильном вообще не тащим)
   const isMobile = window.matchMedia('(max-width: 640px)').matches;
   const saved = JSON.parse(localStorage.getItem('news-position') || 'null');
   if (!isMobile && saved && typeof saved.x === 'number' && typeof saved.y === 'number' && dockedPanels.size > 0) {
@@ -691,11 +695,28 @@ function initNewsDrag() {
     widget.style.right = 'auto';
     widget.style.bottom = 'auto';
   } else {
-    // По умолчанию — правый нижний угол (CSS right/bottom)
     resetNewsPosition();
   }
 
-  if (isMobile) return; // на мобильном drag не нужен — виджет скрыт
+  // Восстановить состояние свёрнутости
+  const toggle = $('news-toggle');
+  if (toggle) {
+    if (localStorage.getItem('news-collapsed') === '1') {
+      widget.classList.add('collapsed');
+      toggle.textContent = '+';
+    } else {
+      toggle.textContent = '–';
+    }
+    // Кнопка "–"/"+" — сворачивает в компактный вид (не в док)
+    toggle.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const isCollapsed = widget.classList.toggle('collapsed');
+      toggle.textContent = isCollapsed ? '+' : '–';
+      localStorage.setItem('news-collapsed', isCollapsed ? '1' : '0');
+    });
+  }
+
+  if (isMobile) return;
 
   let dragging = false, startX = 0, startY = 0, origX = 0, origY = 0;
   handle.addEventListener('mousedown', (e) => {
@@ -725,21 +746,12 @@ function initNewsDrag() {
     const rect = widget.getBoundingClientRect();
     localStorage.setItem('news-position', JSON.stringify({ x: rect.left, y: rect.top }));
   });
-
-  const toggle = $('news-toggle');
-  if (toggle) {
-    toggle.addEventListener('click', (e) => {
-      e.stopPropagation();
-      if (dockedPanels.has('news-widget')) expandPanel('news-widget');
-      else collapsePanel('news-widget');
-    });
-  }
 }
 
-/* ============ DRAG ГРАФИКА ============ */
+/* ============ DRAG ГРАФИКА + СЕТКА ============ */
 function initChartDrag() {
   const isMobile = window.matchMedia('(max-width: 640px)').matches;
-  if (isMobile) return; // на мобильном не тащим
+  if (isMobile) return;
 
   const content = $('content');
   const handle = $('chart-drag-handle');
@@ -754,6 +766,7 @@ function initChartDrag() {
   handle.addEventListener('mousedown', (e) => {
     if (e.target.closest('button, select')) return;
     dragging = true;
+    document.body.classList.add('dragging-chart');
     const s = JSON.parse(localStorage.getItem('chart-position') || '{"x":0,"y":0}');
     startX = e.clientX;
     startY = e.clientY;
@@ -764,13 +777,19 @@ function initChartDrag() {
   });
   document.addEventListener('mousemove', (e) => {
     if (!dragging) return;
-    const newX = origX + (e.clientX - startX);
-    const newY = origY + (e.clientY - startY);
+    let newX = origX + (e.clientX - startX);
+    let newY = origY + (e.clientY - startY);
+    // Прилипание к сетке 50px при зажатом Shift (для центровки)
+    if (e.shiftKey) {
+      newX = Math.round(newX / 50) * 50;
+      newY = Math.round(newY / 50) * 50;
+    }
     content.style.transform = `translate(${newX}px, ${newY}px)`;
   });
   document.addEventListener('mouseup', () => {
     if (!dragging) return;
     dragging = false;
+    document.body.classList.remove('dragging-chart');
     document.body.style.userSelect = '';
     const m = content.style.transform.match(/translate\(([-\d.]+)px,\s*([-\d.]+)px\)/);
     if (m) {
