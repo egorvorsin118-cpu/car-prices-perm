@@ -339,4 +339,397 @@ function renderAsset(){
     $("m-max").textContent = fmtFull(last.max_avg);
     const dcls = yearDelta ? deltaClass(yearDelta.pct) : "flat";
     const arrow = yearDelta && Math.abs(yearDelta.pct)>=0.005 ? (yearDelta.pct>0?"▲ ":"▼ ") : "";
-    const
+    const label = yearDelta
+      ? `${arrow}${fmtPct(yearDelta.pct)} (${yearDelta.from} → ${yearDelta.to})`
+      : "мало данных";
+    $("m-min-d").textContent = label;
+    $("m-min-d").className = "metric-delta " + dcls;
+    $("m-max-d").textContent = label;
+    $("m-max-d").className = "metric-delta " + dcls;
+
+    const spread = last.max_avg - last.min_avg;
+    $("m-spread").textContent = fmtFull(spread);
+    $("m-spread-p").textContent = last.min_avg ? ((spread/last.min_avg)*100).toFixed(1)+"% от MIN" : "—";
+
+    const mins = filteredHistory.map(h=>h.min_avg);
+    const maxs = filteredHistory.map(h=>h.max_avg);
+    $("m-period").textContent = yearDelta ? fmtPct(yearDelta.pct) : "—";
+    $("m-period").style.color = yearDelta ? (yearDelta.pct>0?"var(--up)":yearDelta.pct<0?"var(--down)":"var(--text)") : "var(--text)";
+    $("m-period-rng").textContent = `${fmtCompact(Math.min(...mins))} – ${fmtCompact(Math.max(...maxs))}`;
+    $("chart-hint").textContent = `${filteredHistory.length} точек`;
+  } else {
+    ["m-min","m-max","m-spread","m-period"].forEach(id=>$(id).textContent="—");
+    ["m-min-d","m-max-d","m-spread-p","m-period-rng"].forEach(id=>{
+      $(id).textContent="—"; $(id).className="metric-delta muted";
+    });
+    $("chart-hint").textContent = "Нет данных";
+  }
+  renderChart(filteredHistory);
+}
+
+function renderChart(history){
+  const ctx = $("chart").getContext("2d");
+  if(state.chart) state.chart.destroy();
+  const labels = history.map(h=>h.date);
+  const mins = history.map(h=>h.min_avg);
+  const maxs = history.map(h=>h.max_avg);
+  const mids = history.map(h => Math.round((h.min_avg + h.max_avg) / 2));
+
+  const gMin = ctx.createLinearGradient(0,0,0,400);
+  gMin.addColorStop(0,"rgba(14,203,129,0.20)");
+  gMin.addColorStop(1,"rgba(14,203,129,0)");
+  const gMax = ctx.createLinearGradient(0,0,0,400);
+  gMax.addColorStop(0,"rgba(246,70,93,0.20)");
+  gMax.addColorStop(1,"rgba(246,70,93,0)");
+
+  state.chart = new Chart(ctx,{
+    type:"line",
+    data:{ labels, datasets:[
+      { label:"min_avg", data:mins, borderColor:"#0ecb81", backgroundColor:gMin,
+        fill:true, tension:0.25, pointRadius: history.length === 1 ? 5 : 0, pointHoverRadius:5,
+        pointHoverBackgroundColor:"#0ecb81", pointHoverBorderColor:"#0b0e11", borderWidth:1.8 },
+      { label:"max_avg", data:maxs, borderColor:"#f6465d", backgroundColor:gMax,
+        fill:true, tension:0.25, pointRadius: history.length === 1 ? 5 : 0, pointHoverRadius:5,
+        pointHoverBackgroundColor:"#f6465d", pointHoverBorderColor:"#0b0e11", borderWidth:1.8 },
+      { label:"mid_avg", data:mids, borderColor:"#f3ba2f", backgroundColor:"transparent",
+        borderDash:[5,5], tension:0.25, pointRadius: history.length === 1 ? 4 : 0, pointHoverRadius:5,
+        pointHoverBackgroundColor:"#f3ba2f", pointHoverBorderColor:"#0b0e11", borderWidth:1.5 }
+    ]},
+    options:{
+      responsive:true, maintainAspectRatio:false, animation:{duration:300},
+      interaction:{mode:"index", intersect:false},
+      plugins:{
+        legend:{display:false},
+        tooltip:{
+          backgroundColor:"#1a1f2e", borderColor:"#2f3545", borderWidth:1,
+          titleColor:"#d1d4dc", bodyColor:"#d1d4dc",
+          titleFont:{family:"JetBrains Mono, monospace", size:11},
+          bodyFont:{family:"JetBrains Mono, monospace", size:12},
+          padding:10, displayColors:true,
+          callbacks:{ label:(c)=>` ${c.dataset.label}: ${fmtFull(c.parsed.y)}` }
+        }
+      },
+      scales:{
+        x:{ grid:{color:"rgba(35,40,56,0.6)", drawBorder:false},
+            ticks:{color:"#787b86", font:{family:"JetBrains Mono, monospace", size:10.5}, maxRotation:0, autoSkipPadding:20} },
+        y:{ position:"right", grid:{color:"rgba(35,40,56,0.6)", drawBorder:false},
+            ticks:{color:"#787b86", font:{family:"JetBrains Mono, monospace", size:10.5}, callback:(v)=>fmtCompact(v)} }
+      }
+    }
+  });
+}
+
+/* ============ НОВОСТИ ============ */
+async function loadNews(){
+  try {
+    const resp = await fetch("data/news.json", { cache: "no-store" });
+    if (!resp.ok) throw new Error("HTTP " + resp.status);
+    const data = await resp.json();
+    state.news = data.items || [];
+  } catch (e) {
+    state.news = [];
+  }
+  renderNewsWidget();
+  renderNewsModal();
+}
+function renderNewsWidget(){
+  const body = $("news-body");
+  if (!body) return;
+  const items = state.news.slice(0, 10);
+  if (!items.length) {
+    body.innerHTML = `<div class="news-loading">Новостей пока нет</div>`;
+    return;
+  }
+  body.innerHTML = items.map(it => {
+    const dt = parseNewsDate(it.published);
+    return `<a class="news-item" href="${it.link}" target="_blank" rel="noopener">
+      <span class="news-item-title">${escapeHtml(it.title)}</span>
+      <span class="news-item-meta">${it.source || ""} · ${dt}</span>
+    </a>`;
+  }).join("");
+}
+function renderNewsModal(){
+  const body = $("news-modal-body");
+  if (!body) return;
+  const items = state.news;
+  if (!items.length) {
+    body.innerHTML = `<div class="news-loading">Новостей пока нет</div>`;
+    return;
+  }
+  body.innerHTML = items.map(it => {
+    const dt = parseNewsDate(it.published);
+    return `<a class="news-item" href="${it.link}" target="_blank" rel="noopener">
+      <span class="news-item-title">${escapeHtml(it.title)}</span>
+      <span class="news-item-meta">${it.source || ""} · ${dt}</span>
+    </a>`;
+  }).join("");
+}
+function parseNewsDate(s){
+  if (!s) return "";
+  try {
+    const d = new Date(s);
+    if (isNaN(d.getTime())) return s.slice(0, 16);
+    return d.toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+  } catch { return ""; }
+}
+function escapeHtml(s){
+  return String(s).replace(/[&<>"']/g, c => (
+    { '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]
+  ));
+}
+
+/* ============ МОДАЛКА НОВОСТЕЙ ============ */
+function initNewsModal(){
+  const btn = $("btn-news-full");
+  const modal = $("news-modal");
+  const close = $("news-modal-close");
+  if (!btn || !modal) return;
+  btn.addEventListener("click", () => modal.classList.add("open"));
+  close?.addEventListener("click", () => modal.classList.remove("open"));
+  modal.addEventListener("click", (e) => {
+    if (e.target === modal) modal.classList.remove("open");
+  });
+}
+
+/* ============ ДОК / СВОРАЧИВАНИЕ ПАНЕЛЕЙ ============ */
+const dockedPanels = new Set(JSON.parse(localStorage.getItem('docked-panels') || '[]'));
+const PANEL_LABELS = {
+  sidebar: { icon: '📊', name: 'Модели' },
+  content: { icon: '📈', name: 'График' },
+  'news-widget': { icon: '📰', name: 'Новости' },
+};
+
+function saveDockedPanels() {
+  localStorage.setItem('docked-panels', JSON.stringify([...dockedPanels]));
+}
+
+function updateDock() {
+  const dock = $('dock');
+  if (!dock) return;
+  dock.innerHTML = '';
+  for (const id of dockedPanels) {
+    const info = PANEL_LABELS[id] || { icon: '📄', name: id };
+    const btn = document.createElement('button');
+    btn.className = 'dock-btn';
+    btn.dataset.target = id;
+    btn.innerHTML = `<span class="dock-icon">${info.icon}</span><span class="dock-name">${info.name}</span>`;
+    btn.addEventListener('click', () => expandPanel(id));
+    dock.appendChild(btn);
+  }
+  dock.style.display = dockedPanels.size ? 'flex' : 'none';
+}
+
+function collapsePanel(panelId) {
+  const panel = document.getElementById(panelId);
+  if (!panel || dockedPanels.has(panelId)) return;
+  panel.classList.add('collapsing');
+  setTimeout(() => {
+    panel.style.display = 'none';
+    panel.classList.remove('collapsing');
+    dockedPanels.add(panelId);
+    saveDockedPanels();
+    updateDock();
+    if (panelId === 'sidebar') document.body.classList.add('no-sidebar');
+    if (panelId === 'content') document.body.classList.add('no-content');
+    if (state.chart) state.chart.resize();
+  }, 320);
+}
+
+function expandPanel(panelId) {
+  const panel = document.getElementById(panelId);
+  if (!panel) return;
+  panel.style.display = '';
+  panel.offsetHeight; // force reflow
+  panel.classList.add('expanding');
+  setTimeout(() => {
+    panel.classList.remove('expanding');
+    if (state.chart) state.chart.resize();
+  }, 420);
+  dockedPanels.delete(panelId);
+  saveDockedPanels();
+  updateDock();
+  if (panelId === 'sidebar') document.body.classList.remove('no-sidebar');
+  if (panelId === 'content') document.body.classList.remove('no-content');
+}
+
+function restoreDockState() {
+  for (const id of dockedPanels) {
+    const panel = document.getElementById(id);
+    if (panel) panel.style.display = 'none';
+    if (id === 'sidebar') document.body.classList.add('no-sidebar');
+    if (id === 'content') document.body.classList.add('no-content');
+  }
+  updateDock();
+}
+
+/* ============ DRAG НОВОСТЕЙ ============ */
+function initNewsDrag() {
+  const widget = $('news-widget');
+  const handle = $('news-drag-handle');
+  if (!widget || !handle) return;
+
+  const saved = JSON.parse(localStorage.getItem('news-position') || 'null');
+  if (saved && typeof saved.x === 'number' && typeof saved.y === 'number') {
+    widget.style.left = saved.x + 'px';
+    widget.style.top = saved.y + 'px';
+    widget.style.right = 'auto';
+    widget.style.bottom = 'auto';
+  }
+
+  let dragging = false, startX = 0, startY = 0, origX = 0, origY = 0;
+  handle.addEventListener('mousedown', (e) => {
+    if (e.target.closest('.news-toggle')) return;
+    dragging = true;
+    const rect = widget.getBoundingClientRect();
+    startX = e.clientX;
+    startY = e.clientY;
+    origX = rect.left;
+    origY = rect.top;
+    document.body.style.userSelect = 'none';
+    e.preventDefault();
+  });
+  document.addEventListener('mousemove', (e) => {
+    if (!dragging) return;
+    const newX = Math.max(0, Math.min(window.innerWidth - 100, origX + (e.clientX - startX)));
+    const newY = Math.max(60, Math.min(window.innerHeight - 100, origY + (e.clientY - startY)));
+    widget.style.left = newX + 'px';
+    widget.style.top = newY + 'px';
+    widget.style.right = 'auto';
+    widget.style.bottom = 'auto';
+  });
+  document.addEventListener('mouseup', () => {
+    if (!dragging) return;
+    dragging = false;
+    document.body.style.userSelect = '';
+    const rect = widget.getBoundingClientRect();
+    localStorage.setItem('news-position', JSON.stringify({ x: rect.left, y: rect.top }));
+  });
+
+  // Сворачивание в док
+  const toggle = $('news-toggle');
+  if (toggle) {
+    toggle.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (dockedPanels.has('news-widget')) expandPanel('news-widget');
+      else collapsePanel('news-widget');
+    });
+  }
+}
+
+/* ============ DRAG ГРАФИКА ============ */
+function initChartDrag() {
+  const content = $('content');
+  const handle = $('chart-drag-handle');
+  if (!content || !handle) return;
+
+  const saved = JSON.parse(localStorage.getItem('chart-position') || 'null');
+  if (saved && typeof saved.x === 'number' && typeof saved.y === 'number') {
+    content.style.transform = `translate(${saved.x}px, ${saved.y}px)`;
+  }
+
+  let dragging = false, startX = 0, startY = 0, origX = 0, origY = 0;
+  handle.addEventListener('mousedown', (e) => {
+    if (e.target.closest('button, select')) return;
+    dragging = true;
+    const s = JSON.parse(localStorage.getItem('chart-position') || '{"x":0,"y":0}');
+    startX = e.clientX;
+    startY = e.clientY;
+    origX = s.x;
+    origY = s.y;
+    document.body.style.userSelect = 'none';
+    e.preventDefault();
+  });
+  document.addEventListener('mousemove', (e) => {
+    if (!dragging) return;
+    const newX = origX + (e.clientX - startX);
+    const newY = origY + (e.clientY - startY);
+    content.style.transform = `translate(${newX}px, ${newY}px)`;
+  });
+  document.addEventListener('mouseup', () => {
+    if (!dragging) return;
+    dragging = false;
+    document.body.style.userSelect = '';
+    const m = content.style.transform.match(/translate\(([-\d.]+)px,\s*([-\d.]+)px\)/);
+    if (m) {
+      localStorage.setItem('chart-position', JSON.stringify({ x: parseFloat(m[1]), y: parseFloat(m[2]) }));
+    }
+  });
+}
+
+/* ============ RESIZERS ============ */
+function initResizers() {
+  const resizer = $("resizer-vertical");
+  const layout = $("layout");
+  if (!resizer || !layout) return;
+
+  const savedWidth = parseInt(localStorage.getItem("sidebar-width"), 10);
+  if (savedWidth && savedWidth >= 280 && savedWidth <= 700) {
+    layout.style.gridTemplateColumns = `${savedWidth}px 4px 1fr`;
+  }
+  let dragging = false;
+  resizer.addEventListener("mousedown", (e) => {
+    dragging = true;
+    document.body.style.cursor = "col-resize";
+    document.body.style.userSelect = "none";
+    e.preventDefault();
+  });
+  document.addEventListener("mousemove", (e) => {
+    if (!dragging) return;
+    const rect = layout.getBoundingClientRect();
+    const newWidth = Math.max(280, Math.min(700, e.clientX - rect.left));
+    layout.style.gridTemplateColumns = `${newWidth}px 4px 1fr`;
+    if (state.chart) state.chart.resize();
+  });
+  document.addEventListener("mouseup", () => {
+    if (!dragging) return;
+    dragging = false;
+    document.body.style.cursor = "";
+    document.body.style.userSelect = "";
+    const currentWidth = parseInt(layout.style.gridTemplateColumns, 10) || 440;
+    localStorage.setItem("sidebar-width", currentWidth);
+  });
+
+  const chartResizer = $("chart-resizer");
+  const chartWrap = $("chart-wrap");
+  if (!chartResizer || !chartWrap) return;
+  const savedHeight = parseInt(localStorage.getItem("chart-height"), 10);
+  if (savedHeight && savedHeight >= 220 && savedHeight <= 800) {
+    chartWrap.style.height = savedHeight + "px";
+  }
+  let draggingChart = false;
+  chartResizer.addEventListener("mousedown", (e) => {
+    draggingChart = true;
+    document.body.style.cursor = "row-resize";
+    document.body.style.userSelect = "none";
+    e.preventDefault();
+  });
+  document.addEventListener("mousemove", (e) => {
+    if (!draggingChart) return;
+    const rect = chartWrap.getBoundingClientRect();
+    const newHeight = Math.max(220, Math.min(800, e.clientY - rect.top));
+    chartWrap.style.height = newHeight + "px";
+    if (state.chart) state.chart.resize();
+  });
+  document.addEventListener("mouseup", () => {
+    if (!draggingChart) return;
+    draggingChart = false;
+    document.body.style.cursor = "";
+    document.body.style.userSelect = "";
+    localStorage.setItem("chart-height", chartWrap.offsetHeight);
+  });
+}
+
+/* ============ ИНИЦИАЛИЗАЦИЯ ============ */
+document.querySelectorAll('[data-collapse]').forEach(btn => {
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    collapsePanel(btn.dataset.collapse);
+  });
+});
+
+restoreDockState();
+initResizers();
+initNewsModal();
+initNewsDrag();
+initChartDrag();
+load();
