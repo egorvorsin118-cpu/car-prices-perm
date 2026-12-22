@@ -27,7 +27,6 @@ def vk_call(method: str, params: dict) -> dict:
 
 
 def get_last_post_date() -> str | None:
-    """Возвращает дату последнего поста (YYYY-MM-DD) или None."""
     try:
         resp = vk_call("wall.get", {
             "owner_id": f"-{VK_GROUP_ID}",
@@ -43,7 +42,6 @@ def get_last_post_date() -> str | None:
 
 
 def calc_delta(history: list[dict], days: int = 7) -> float | None:
-    """Изменение средней цены за N дней (в процентах)."""
     if len(history) < 2:
         return None
     last = history[-1]
@@ -68,12 +66,10 @@ def build_message(data: dict) -> str:
     for m in models:
         if not m.get("years"):
             continue
-        # берём год с наибольшим числом точек
         best_year = max(m["years"].items(), key=lambda kv: len(kv[1]))
         history = sorted(best_year[1], key=lambda h: h["date"])
         if len(history) < 2:
             continue
-        # отсеиваем модели с одним объявлением (min == max)
         if all(h["min_avg"] == h["max_avg"] for h in history[-2:]):
             continue
         delta = calc_delta(history, days=7)
