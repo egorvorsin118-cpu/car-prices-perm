@@ -1,15 +1,20 @@
 name: VK Post
 
 on:
-  schedule:
-    - cron: '0 6 * * *'   # 09:00 по Перми (UTC+5)
+  workflow_run:
+    workflows: ["Build data.json"]
+    types: [completed]
   workflow_dispatch:
 
 jobs:
   post:
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
