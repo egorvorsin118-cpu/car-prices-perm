@@ -152,7 +152,7 @@ def build_message(data: dict) -> str:
     up = [r for r in top if r[1] > 0]
     down = [r for r in top if r[1] < 0]
 
-    lines = ["📊 Цены на авто в Перми: итоги недели", ""]
+    lines = ["📊 Цены на авто в Перми: ", ""]
 
     if up:
         lines.append("🔺 Сильнее всего подорожали:")
