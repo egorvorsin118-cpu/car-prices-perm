@@ -5,6 +5,12 @@ import { getBestYearData, sparkline } from '../utils/data.js';
 import { isFavorite, toggleFavoriteState, updateFavoritesTab } from './favorites.js';
 import { openChartWindow } from './charts.js';
 
+function getModelPrice(model) {
+  const best = getBestYearData(model);
+  if (!best) return null;
+  return (best.data.min_avg + best.data.max_avg) / 2;
+}
+
 export function renderModelList() {
   const list = $("model-list");
   list.innerHTML = "";
@@ -14,12 +20,32 @@ export function renderModelList() {
   let models = state.models.slice();
   if (bf) models = models.filter(m => (m.mark || "").trim() === bf);
   if (q) models = models.filter(m => m.name.toLowerCase().includes(q));
+
+  // Фильтр по цене (работает и в избранном)
+  const pMin = state.priceMin;
+  const pMax = state.priceMax;
+  if (pMin != null || pMax != null) {
+    models = models.filter(m => {
+      const p = getModelPrice(m);
+      if (p == null) return false;
+      if (pMin != null && p < pMin) return false;
+      if (pMax != null && p > pMax) return false;
+      return true;
+    });
+  }
+
   if (state.sortMode === "favorites") {
     models = models.filter(m => state.favorites.has(m.name));
   }
 
   if (!models.length) {
-    list.innerHTML = `<div class="loading">${state.sortMode === 'favorites' ? 'Нет избранных моделей' : 'Ничего не найдено'}</div>`;
+    let msg = 'Ничего не найдено';
+    if (state.sortMode === 'favorites') {
+      msg = state.favorites.size > 0
+        ? 'Нет избранных моделей в выбранном бюджете'
+        : 'Нет избранных моделей';
+    }
+    list.innerHTML = `<div class="loading">${msg}</div>`;
     return;
   }
 
@@ -40,6 +66,24 @@ export function renderModelList() {
       if (ad == null) return 1;
       if (bd == null) return -1;
       return ad - bd;
+    });
+  } else if (state.sortMode === "price-asc") {
+    models.sort((a, b) => {
+      const pa = getModelPrice(a);
+      const pb = getModelPrice(b);
+      if (pa == null && pb == null) return a.name.localeCompare(b.name, "ru");
+      if (pa == null) return 1;
+      if (pb == null) return -1;
+      return pa - pb;
+    });
+  } else if (state.sortMode === "price-desc") {
+    models.sort((a, b) => {
+      const pa = getModelPrice(a);
+      const pb = getModelPrice(b);
+      if (pa == null && pb == null) return a.name.localeCompare(b.name, "ru");
+      if (pa == null) return 1;
+      if (pb == null) return -1;
+      return pb - pa;
     });
   } else {
     models.sort((a, b) => a.name.localeCompare(b.name, "ru"));
