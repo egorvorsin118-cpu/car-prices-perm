@@ -2600,3 +2600,57 @@ body.dragging-window .chart-window {
   from { opacity: 0; transform: translateX(-50%) translateY(20px); }
   to   { opacity: 1; transform: translateX(-50%) translateY(0); }
 }
+/* ═══════════════════════════════════════════
+   ФИЛЬТР ПО ЦЕНЕ + СОРТИРОВКА ПО ЦЕНЕ (24.12)
+   ═══════════════════════════════════════════ */
+
+/* Диапазон цены — два поля в ряд */
+.models-search.price-range {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.models-search.price-range input {
+  width: 100%;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 7px 10px;
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 12px;
+  outline: none;
+  -moz-appearance: textfield;
+}
+.models-search.price-range input::-webkit-outer-spin-button,
+.models-search.price-range input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+.models-search.price-range input:focus {
+  border-color: var(--accent);
+}
+.models-search.price-range input::placeholder {
+  color: var(--text-mute);
+  font-size: 11px;
+}
+
+/* Сортировка — разрешаем перенос строк, т.к. теперь 6 кнопок */
+.sort-tabs {
+  flex-wrap: wrap !important;
+}
+.sort-tabs button {
+  min-width: 0;
+}
+
+@media (max-width: 640px) {
+  .models-search.price-range {
+    padding: 6px 12px;
+  }
+  .sort-tabs button {
+    font-size: 10px;
+    padding: 5px 6px;
+  }
+}
