@@ -7,7 +7,7 @@
   <title>CAR/PRICE PERM — динамика цен</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%230b0e11'/%3E%3Cpath d='M32 12 L52 32 L32 52 L12 32 Z' fill='%230ecb81'/%3E%3Cpath d='M32 22 L42 32 L32 42 L22 32 Z' fill='%230b0e11'/%3E%3C/svg%3E" />
 
-  <!-- Open Graph — превью ссылки в VK, Telegram и т.д. -->
+  <!-- Open Graph -->
   <meta property="og:title" content="Цены на авто в Пермском крае — динамика">
   <meta property="og:description" content="Графики цен на популярные модели автомобилей. Обновляется ежедневно.">
   <meta property="og:image" content="https://egorvorsin118-cpu.github.io/car-prices-perm/og-image.png">
@@ -62,9 +62,15 @@
       <div class="models-search">
         <input id="model-search" type="text" placeholder="Поиск: camry, granta…" autocomplete="off" />
       </div>
+      <div class="models-search price-range">
+        <input id="price-min" type="number" inputmode="numeric" placeholder="Цена от, ₽" min="0" step="10000" />
+        <input id="price-max" type="number" inputmode="numeric" placeholder="до, ₽" min="0" step="10000" />
+      </div>
       <div class="sort-tabs" id="sort-tabs">
         <button data-sort="delta-desc" class="active">▲ Рост</button>
         <button data-sort="delta-asc">▼ Падение</button>
+        <button data-sort="price-asc">Цена ↑</button>
+        <button data-sort="price-desc">Цена ↓</button>
         <button data-sort="alpha">А–Я</button>
         <button data-sort="favorites" id="favorites-tab">★</button>
       </div>
