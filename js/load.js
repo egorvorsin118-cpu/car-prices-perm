@@ -1,16 +1,16 @@
-import { state } from "./state.js";
-import { $ } from "./utils/dom.js";
-import { fmtPermDate } from "./utils/format.js";
-import { getBestYearData, getYearDelta } from "./utils/data.js";
-import { initModeToggle } from "./features/mode.js";
-import { updateFavoritesTab } from "./features/favorites.js";
-import { populateBrandSelect } from "./features/brand-select.js";
-import { renderTicker } from "./features/ticker.js";
-import { renderModelList, selectModel } from "./features/model-list.js";
-import { loadNews, initNewsToggle } from "./features/news.js";
-import { showPriceChangesModal } from "./features/changes-modal.js";
-import { restoreDockState, wireCollapseButtons } from "./features/dock.js";
-import { initResizers } from "./features/resizer.js";
+import { state } from './state.js';
+import { $ } from './utils/dom.js';
+import { fmtPermDate } from './utils/format.js';
+import { getBestYearData, getYearDelta } from './utils/data.js';
+import { initModeToggle } from './features/mode.js';
+import { updateFavoritesTab } from './features/favorites.js';
+import { populateBrandSelect } from './features/brand-select.js';
+import { renderTicker } from './features/ticker.js';
+import { renderModelList, selectModel } from './features/model-list.js';
+import { loadNews, initNewsToggle } from './features/news.js';
+import { showPriceChangesModal } from './features/changes-modal.js';
+import { restoreDockState, wireCollapseButtons } from './features/dock.js';
+import { initResizers } from './features/resizer.js';
 
 export async function initialize() {
   try {
@@ -46,11 +46,28 @@ export async function initialize() {
       renderModelList();
     });
   }
-  document.querySelectorAll("#sort-tabs button").forEach((btn) => {
+
+  // ═══ Фильтр по цене ═══
+  const priceMinEl = $("price-min");
+  const priceMaxEl = $("price-max");
+  if (priceMinEl) {
+    priceMinEl.addEventListener("input", (e) => {
+      const v = parseFloat(e.target.value.replace(",", "."));
+      state.priceMin = isFinite(v) ? v : null;
+      renderModelList();
+    });
+  }
+  if (priceMaxEl) {
+    priceMaxEl.addEventListener("input", (e) => {
+      const v = parseFloat(e.target.value.replace(",", "."));
+      state.priceMax = isFinite(v) ? v : null;
+      renderModelList();
+    });
+  }
+
+  document.querySelectorAll("#sort-tabs button").forEach(btn => {
     btn.addEventListener("click", () => {
-      document
-        .querySelectorAll("#sort-tabs button")
-        .forEach((b) => b.classList.remove("active"));
+      document.querySelectorAll("#sort-tabs button").forEach(b => b.classList.remove("active"));
       btn.classList.add("active");
       state.sortMode = btn.dataset.sort;
       renderModelList();
@@ -63,9 +80,9 @@ export async function initialize() {
   initNewsToggle();
   wireCollapseButtons();
 
-  // Автооткрытие первой модели из видимого списка (не по алфавиту)
+  // Автооткрытие первой модели из видимого списка
   setTimeout(() => {
-    const firstRow = document.querySelector(".model-row");
+    const firstRow = document.querySelector('.model-row');
     if (firstRow && firstRow.dataset.name) {
       selectModel(firstRow.dataset.name);
     }
